@@ -13,13 +13,17 @@ return new class extends Migration
     {
         Schema::create('tarifas', function (Blueprint $table) {
             $table->id('id_tarifa');
-            $table->foreignId('id_viaje')->constrained('viajes', 'id_viaje')->cascadeOnDelete();
-            $table->string('tipo_pasajero', 30);
-            $table->double('valor_base');
-            $table->double('porcentaje_descuento')->default(0);
-            $table->string('condicion_elegibilidad', 150)->nullable();
-            $table->boolean('vigente')->default(true);
+            $table->foreignId('id_ruta')
+                ->constrained('rutas_ferroviarias', 'id_ruta')
+                ->restrictOnDelete();
+            $table->string('tipo_pasajero', 30); // Adulto, Nino, Tercera edad, Discapacidad, Estudiante
+            $table->decimal('precio', 10, 2);
+            $table->date('fecha_inicio_vigencia');
+            $table->date('fecha_fin_vigencia')->nullable();
+            $table->boolean('activa')->default(true);
             $table->timestamps();
+
+            $table->index(['id_ruta', 'tipo_pasajero', 'activa']);
         });
     }
 

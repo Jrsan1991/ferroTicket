@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\Reserva;
 use App\Models\RutaFerroviaria;
 use App\Models\Usuario;
 use App\Models\Viaje;
@@ -153,6 +154,17 @@ describe('destroy', function () {
             ->assertOk();
 
         $this->assertModelMissing($viaje);
+    });
+
+    it('returns 409 when the trip has reservations', function () {
+        $reserva = Reserva::factory()->create();
+
+        $this->actingAs(Usuario::factory()->conPermisos(['viajes.eliminar'])->create())
+            ->deleteJson(route('viajes.destroy', $reserva->viaje))
+            ->assertConflict()
+            ->assertJsonPath('mensaje', 'El viaje tiene reservas asociadas');
+
+        $this->assertModelExists($reserva->viaje);
     });
 
     it('returns 403 without the viajes.eliminar permission', function () {

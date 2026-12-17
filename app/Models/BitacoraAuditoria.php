@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Facades\Auth;
 
 /**
  * @property int $id_bitacora
@@ -55,7 +56,7 @@ class BitacoraAuditoria extends Model
     public static function registrar(string $accion, Model $entidad, ?array $valoresAnteriores = null, ?array $valoresNuevos = null): self
     {
         return static::create([
-            'id_usuario' => auth()->id(),
+            'id_usuario' => Auth::id(),
             'accion' => $accion,
             'entidad' => class_basename($entidad),
             'id_entidad' => $entidad->getKey(),

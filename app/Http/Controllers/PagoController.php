@@ -62,7 +62,7 @@ class PagoController extends Controller
         ]);
 
         $pago = DB::transaction(function () use ($data, $request): Pago {
-            $reserva = Reserva::lockForUpdate()->findOrFail($data['id_reserva']);
+            $reserva = Reserva::whereKey($data['id_reserva'])->lockForUpdate()->firstOrFail();
 
             $this->validarReservaPagable($reserva, (float) $data['monto']);
 

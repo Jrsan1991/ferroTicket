@@ -19,8 +19,6 @@ use Illuminate\Support\Carbon;
 use Laravel\Fortify\Contracts\PasskeyUser;
 use Laravel\Fortify\PasskeyAuthenticatable;
 use Laravel\Fortify\TwoFactorAuthenticatable;
-use Laravel\Passkeys\Passkey;
-use Laravel\Passkeys\Passkeys;
 
 /**
  * @property int $id_usuario
@@ -123,15 +121,14 @@ class Usuario extends Authenticatable implements MustVerifyEmail, PasskeyUser
     }
 
     /**
-     * Get the passkeys associated with the user.
+     * Get the default foreign key name for the model.
      *
-     * The passkeys table keeps the package's default `user_id` column.
-     *
-     * @return HasMany<Passkey, $this>
+     * Framework tables like `passkeys` and `sessions` reference users via `user_id`,
+     * while domain models declare `id_usuario` explicitly on their relationships.
      */
-    public function passkeys(): HasMany
+    public function getForeignKey(): string
     {
-        return $this->hasMany(Passkeys::passkeyModel(), 'user_id');
+        return 'user_id';
     }
 
     /**

@@ -77,6 +77,10 @@ class RutaFerroviariaController extends Controller
             return response()->json(['mensaje' => 'La ruta tiene atractivos turísticos asociados'], 409);
         }
 
+        if ($ruta->tarifas()->exists()) {
+            return response()->json(['mensaje' => 'La ruta tiene tarifas asociadas'], 409);
+        }
+
         $ruta->delete();
 
         return response()->json(['mensaje' => 'Ruta eliminada']);
