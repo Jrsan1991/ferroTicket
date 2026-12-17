@@ -33,18 +33,46 @@ defineOptions({
     >
         <div class="grid gap-6">
             <div class="grid gap-2">
-                <Label for="name">Name</Label>
+                <Label for="nombre">Nombre</Label>
                 <Input
-                    id="name"
+                    id="nombre"
                     type="text"
                     required
                     v-focus
                     :tabindex="1"
-                    autocomplete="name"
-                    name="name"
-                    placeholder="Full name"
+                    autocomplete="given-name"
+                    name="nombre"
+                    placeholder="Nombre"
                 />
-                <InputError :message="errors.name" />
+                <InputError :message="errors.nombre" />
+            </div>
+
+            <div class="grid gap-2">
+                <Label for="apellido">Apellido</Label>
+                <Input
+                    id="apellido"
+                    type="text"
+                    required
+                    :tabindex="2"
+                    autocomplete="family-name"
+                    name="apellido"
+                    placeholder="Apellido"
+                />
+                <InputError :message="errors.apellido" />
+            </div>
+
+            <div class="grid gap-2">
+                <Label for="identificacion">Identificación</Label>
+                <Input
+                    id="identificacion"
+                    type="text"
+                    required
+                    maxlength="10"
+                    :tabindex="3"
+                    name="identificacion"
+                    placeholder="Número de identificación"
+                />
+                <InputError :message="errors.identificacion" />
             </div>
 
             <div class="grid gap-2">
@@ -53,7 +81,7 @@ defineOptions({
                     id="email"
                     type="email"
                     required
-                    :tabindex="2"
+                    :tabindex="4"
                     autocomplete="email"
                     name="email"
                     placeholder="email@example.com"
@@ -62,11 +90,26 @@ defineOptions({
             </div>
 
             <div class="grid gap-2">
+                <Label for="username">Nombre de usuario</Label>
+                <Input
+                    id="username"
+                    type="text"
+                    required
+                    maxlength="60"
+                    :tabindex="5"
+                    autocomplete="username"
+                    name="username"
+                    placeholder="Nombre de usuario"
+                />
+                <InputError :message="errors.username" />
+            </div>
+
+            <div class="grid gap-2">
                 <Label for="password">Password</Label>
                 <PasswordInput
                     id="password"
                     required
-                    :tabindex="3"
+                    :tabindex="6"
                     autocomplete="new-password"
                     name="password"
                     placeholder="Password"
@@ -80,7 +123,7 @@ defineOptions({
                 <PasswordInput
                     id="password_confirmation"
                     required
-                    :tabindex="4"
+                    :tabindex="7"
                     autocomplete="new-password"
                     name="password_confirmation"
                     placeholder="Confirm password"
@@ -92,7 +135,7 @@ defineOptions({
             <Button
                 type="submit"
                 class="mt-2 w-full"
-                tabindex="5"
+                tabindex="8"
                 :disabled="processing"
                 data-test="register-user-button"
             >
@@ -106,7 +149,7 @@ defineOptions({
             <TextLink
                 :href="login()"
                 class="underline underline-offset-4"
-                :tabindex="6"
+                :tabindex="9"
                 >Log in</TextLink
             >
         </div>

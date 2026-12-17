@@ -2,15 +2,16 @@
 
 namespace Database\Factories;
 
-use App\Models\User;
+use App\Models\Rol;
+use App\Models\Usuario;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 
 /**
- * @extends Factory<User>
+ * @extends Factory<Usuario>
  */
-class UserFactory extends Factory
+class UsuarioFactory extends Factory
 {
     /**
      * The current password being used by the factory.
@@ -25,8 +26,12 @@ class UserFactory extends Factory
     public function definition(): array
     {
         return [
-            'name' => fake()->name(),
+            'id_rol' => Rol::factory(),
+            'nombre' => fake()->firstName(),
+            'apellido' => fake()->lastName(),
+            'identificacion' => fake()->unique()->numerify('##########'),
             'email' => fake()->unique()->safeEmail(),
+            'username' => str_replace('.', '_', fake()->unique()->userName()),
             'email_verified_at' => now(),
             'password' => static::$password ??= Hash::make('password'),
             'remember_token' => Str::random(10),
@@ -43,6 +48,28 @@ class UserFactory extends Factory
     {
         return $this->state(fn (array $attributes) => [
             'email_verified_at' => null,
+        ]);
+    }
+
+    /**
+     * Indicate that the user has an administrator role.
+     */
+    public function administrador(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'id_rol' => Rol::factory()->administrador(),
+        ]);
+    }
+
+    /**
+     * Indicate that the user's role grants the given permissions.
+     *
+     * @param  array<int, string>  $permisos
+     */
+    public function conPermisos(array $permisos): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'id_rol' => Rol::factory()->conPermisos($permisos),
         ]);
     }
 

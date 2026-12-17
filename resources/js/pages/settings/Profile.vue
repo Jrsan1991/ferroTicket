@@ -36,7 +36,7 @@ const user = computed(() => page.props.auth.user);
         <Heading
             variant="small"
             title="Profile"
-            description="Update your name and email address"
+            description="Update your name, email address and username"
         />
 
         <Form
@@ -45,17 +45,31 @@ const user = computed(() => page.props.auth.user);
             v-slot="{ errors, processing }"
         >
             <div class="grid gap-2">
-                <Label for="name">Name</Label>
+                <Label for="nombre">Nombre</Label>
                 <Input
-                    id="name"
+                    id="nombre"
                     class="mt-1 block w-full"
-                    name="name"
-                    :default-value="user.name"
+                    name="nombre"
+                    :default-value="user.nombre"
                     required
-                    autocomplete="name"
-                    placeholder="Full name"
+                    autocomplete="given-name"
+                    placeholder="Nombre"
                 />
-                <InputError class="mt-2" :message="errors.name" />
+                <InputError class="mt-2" :message="errors.nombre" />
+            </div>
+
+            <div class="grid gap-2">
+                <Label for="apellido">Apellido</Label>
+                <Input
+                    id="apellido"
+                    class="mt-1 block w-full"
+                    name="apellido"
+                    :default-value="user.apellido"
+                    required
+                    autocomplete="family-name"
+                    placeholder="Apellido"
+                />
+                <InputError class="mt-2" :message="errors.apellido" />
             </div>
 
             <div class="grid gap-2">
@@ -71,6 +85,20 @@ const user = computed(() => page.props.auth.user);
                     placeholder="Email address"
                 />
                 <InputError class="mt-2" :message="errors.email" />
+            </div>
+
+            <div class="grid gap-2">
+                <Label for="username">Nombre de usuario</Label>
+                <Input
+                    id="username"
+                    class="mt-1 block w-full"
+                    name="username"
+                    :default-value="user.username"
+                    required
+                    maxlength="60"
+                    placeholder="Nombre de usuario"
+                />
+                <InputError class="mt-2" :message="errors.username" />
             </div>
 
             <div v-if="page.props.mustVerifyEmail && !user.email_verified_at">
