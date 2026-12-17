@@ -49,7 +49,7 @@ class UsuarioController extends Controller
             'password' => $this->passwordRules(),
         ]);
 
-        Gate::authorize('asignarRol', [Usuario::class, Rol::findOrFail($data['id_rol'])]);
+        Gate::authorize('asignarRol', [Usuario::class, Rol::whereKey($data['id_rol'])->firstOrFail()]);
 
         return response()->json(Usuario::create($data)->load('rol'), 201);
     }
@@ -73,7 +73,7 @@ class UsuarioController extends Controller
         ]);
 
         if (isset($data['id_rol'])) {
-            Gate::authorize('asignarRol', [Usuario::class, Rol::findOrFail($data['id_rol'])]);
+            Gate::authorize('asignarRol', [Usuario::class, Rol::whereKey($data['id_rol'])->firstOrFail()]);
         }
 
         $usuario->update($data);
@@ -87,6 +87,10 @@ class UsuarioController extends Controller
     public function destroy(Usuario $usuario): JsonResponse
     {
         Gate::authorize('delete', $usuario);
+
+        if ($usuario->reservas()->exists()) {
+            return response()->json(['mensaje' => 'El usuario tiene reservas asociadas'], 409);
+        }
 
         $usuario->delete();
 

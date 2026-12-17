@@ -84,6 +84,10 @@ class ViajeController extends Controller
     {
         Gate::authorize('delete', $viaje);
 
+        if ($viaje->reservas()->exists()) {
+            return response()->json(['mensaje' => 'El viaje tiene reservas asociadas'], 409);
+        }
+
         $viaje->delete();
 
         return response()->json(['mensaje' => 'Viaje eliminado']);

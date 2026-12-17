@@ -2,6 +2,7 @@
 
 use App\Models\AtractivoTuristico;
 use App\Models\RutaFerroviaria;
+use App\Models\Tarifa;
 use App\Models\Usuario;
 use App\Models\Viaje;
 
@@ -145,6 +146,17 @@ describe('destroy', function () {
             ->assertJsonPath('mensaje', 'La ruta tiene viajes asignados');
 
         $this->assertModelExists($viaje->ruta);
+    });
+
+    it('returns 409 when the route has fares', function () {
+        $tarifa = Tarifa::factory()->create();
+
+        $this->actingAs(Usuario::factory()->conPermisos(['rutas.eliminar'])->create())
+            ->deleteJson(route('rutas.destroy', $tarifa->ruta))
+            ->assertConflict()
+            ->assertJsonPath('mensaje', 'La ruta tiene tarifas asociadas');
+
+        $this->assertModelExists($tarifa->ruta);
     });
 
     it('returns 403 without the rutas.eliminar permission', function () {

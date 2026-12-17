@@ -66,7 +66,7 @@ class ReservaController extends Controller
         ]);
 
         $reserva = DB::transaction(function () use ($data, $request): Reserva {
-            $viaje = Viaje::lockForUpdate()->findOrFail($data['id_viaje']);
+            $viaje = Viaje::whereKey($data['id_viaje'])->lockForUpdate()->firstOrFail();
             $cantidad = count($data['pasajeros']);
 
             if (! $viaje->aceptaReservas()) {
@@ -86,7 +86,7 @@ class ReservaController extends Controller
                 'id_viaje' => $viaje->id_viaje,
                 'codigo_reserva' => Reserva::generarCodigo(),
                 'cantidad_pasajeros' => $cantidad,
-                'monto_total' => collect($data['pasajeros'])->sum(fn (array $pasajero) => (float) $tarifas[$pasajero['tipo_pasajero']]->precio),
+                'monto_total' => $this->calcularMontoTotal($data['pasajeros'], $tarifas),
                 'estado_reserva' => 'Pendiente',
                 'fecha_expiracion' => now()->addMinutes(Reserva::MINUTOS_EXPIRACION),
             ]);
@@ -163,5 +163,19 @@ class ReservaController extends Controller
         }
 
         return $tarifas;
+    }
+
+    /**
+     * Calculate the total amount for the given passengers using their resolved fares.
+     *
+     * @param  array<int, array{tipo_pasajero: string}>  $pasajeros
+     * @param  array<string, Tarifa>  $tarifas
+     */
+    protected function calcularMontoTotal(array $pasajeros, array $tarifas): float
+    {
+        return array_sum(array_map(
+            fn (array $pasajero): float => (float) $tarifas[$pasajero['tipo_pasajero']]->precio,
+            $pasajeros,
+        ));
     }
 }

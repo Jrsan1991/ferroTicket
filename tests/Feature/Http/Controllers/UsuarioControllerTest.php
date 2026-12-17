@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\Reserva;
 use App\Models\Rol;
 use App\Models\Usuario;
 use Illuminate\Support\Facades\Hash;
@@ -269,6 +270,17 @@ describe('destroy', function () {
             ->assertJson(['mensaje' => 'Usuario eliminado']);
 
         $this->assertModelMissing($usuario);
+    });
+
+    it('returns 409 when the user has reservations', function () {
+        $reserva = Reserva::factory()->create();
+
+        $this->actingAs(Usuario::factory()->administrador()->create())
+            ->deleteJson(route('usuarios.destroy', $reserva->usuario))
+            ->assertConflict()
+            ->assertJsonPath('mensaje', 'El usuario tiene reservas asociadas');
+
+        $this->assertModelExists($reserva->usuario);
     });
 
     it('returns 403 when the role lacks the permission', function () {

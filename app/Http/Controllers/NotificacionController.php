@@ -47,7 +47,7 @@ class NotificacionController extends Controller
         ]);
 
         $notificacion = Notificacion::enviar(
-            Usuario::findOrFail($data['id_usuario']),
+            Usuario::whereKey($data['id_usuario'])->firstOrFail(),
             $data['titulo'],
             $data['mensaje'],
             $data['tipo'] ?? 'General',
