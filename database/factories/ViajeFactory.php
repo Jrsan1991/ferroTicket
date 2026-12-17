@@ -1,0 +1,44 @@
+<?php
+
+namespace Database\Factories;
+
+use App\Models\RutaFerroviaria;
+use App\Models\Viaje;
+use Illuminate\Database\Eloquent\Factories\Factory;
+
+/**
+ * @extends Factory<Viaje>
+ */
+class ViajeFactory extends Factory
+{
+    /**
+     * Define the model's default state.
+     *
+     * @return array<string, mixed>
+     */
+    public function definition(): array
+    {
+        $salida = fake()->dateTimeBetween('+1 day', '+1 month');
+        $capacidad = fake()->numberBetween(40, 200);
+
+        return [
+            'id_ruta' => RutaFerroviaria::factory(),
+            'fecha_hora_salida' => $salida,
+            'fecha_hora_llegada' => (clone $salida)->modify('+2 hours'),
+            'capacidad_total' => $capacidad,
+            'asientos_disponibles' => $capacidad,
+            'precio_base' => fake()->randomFloat(2, 1, 50),
+            'estado_viaje' => 'Programado',
+        ];
+    }
+
+    /**
+     * Indicate that the trip has been cancelled.
+     */
+    public function cancelado(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'estado_viaje' => 'Cancelado',
+        ]);
+    }
+}

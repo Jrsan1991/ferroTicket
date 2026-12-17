@@ -16,9 +16,9 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
-        $rolAdministrador = Rol::factory()->administrador()->create([
-            'nombre' => 'Administrador',
-        ]);
+        $this->call(RolSeeder::class);
+
+        $rolAdministrador = Rol::where('nombre', 'Administrador')->firstOrFail();
 
         Usuario::factory()->create([
             'id_rol' => $rolAdministrador->id_rol,

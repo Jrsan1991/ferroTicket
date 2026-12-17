@@ -30,7 +30,11 @@ class CreateNewUser implements CreatesNewUsers
 
         $rolTurista = Rol::firstOrCreate(
             ['nombre' => 'Turista'],
-            ['tipo_rol' => 'Turista', 'descripcion' => 'Usuario registrado desde el sitio web', 'permisos' => []],
+            [
+                'tipo_rol' => 'Turista',
+                'descripcion' => 'Usuario registrado desde el sitio web',
+                'permisos' => [],
+            ]
         );
 
         return Usuario::create([

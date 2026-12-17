@@ -1,0 +1,149 @@
+<?php
+
+use App\Models\AtractivoTuristico;
+use App\Models\RutaFerroviaria;
+use App\Models\Usuario;
+use App\Models\Viaje;
+
+it('returns 401 when a guest requests the routes', function () {
+    $this->getJson(route('rutas.index'))->assertUnauthorized();
+});
+
+describe('index', function () {
+    it('lists the routes for any authenticated user', function () {
+        $ruta = RutaFerroviaria::factory()->create();
+
+        $this->actingAs(Usuario::factory()->create())
+            ->getJson(route('rutas.index'))
+            ->assertOk()
+            ->assertJsonCount(1)
+            ->assertJsonPath('0.id_ruta', $ruta->id_ruta);
+    });
+});
+
+describe('show', function () {
+    it('shows the route with its attractions', function () {
+        $atractivo = AtractivoTuristico::factory()->create();
+
+        $this->actingAs(Usuario::factory()->create())
+            ->getJson(route('rutas.show', $atractivo->ruta))
+            ->assertOk()
+            ->assertJsonPath('id_ruta', $atractivo->id_ruta)
+            ->assertJsonPath('atractivos.0.id_atractivo', $atractivo->id_atractivo);
+    });
+});
+
+describe('store', function () {
+    it('creates a route', function () {
+        $this->actingAs(Usuario::factory()->conPermisos(['rutas.crear'])->create())
+            ->postJson(route('rutas.store'), [
+                'codigo_ruta' => 'RT-001',
+                'nombre' => 'Trujillo - Huanchaco',
+                'estacion_origen' => 'Trujillo',
+                'estacion_destino' => 'Huanchaco',
+                'distancia_km' => 14.5,
+            ])
+            ->assertCreated()
+            ->assertJsonPath('codigo_ruta', 'RT-001');
+
+        expect(RutaFerroviaria::where('codigo_ruta', 'RT-001')->sole())
+            ->nombre->toBe('Trujillo - Huanchaco')
+            ->estado_ruta->toBe('Activa');
+    });
+
+    it('returns 403 without the rutas.crear permission', function () {
+        $this->actingAs(Usuario::factory()->create())
+            ->postJson(route('rutas.store'), ['codigo_ruta' => 'RT-001'])
+            ->assertForbidden();
+
+        $this->assertDatabaseMissing('rutas_ferroviarias', ['codigo_ruta' => 'RT-001']);
+    });
+
+    it('returns 422 when required fields are missing', function () {
+        $this->actingAs(Usuario::factory()->conPermisos(['rutas.crear'])->create())
+            ->postJson(route('rutas.store'), [])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['codigo_ruta', 'nombre', 'estacion_origen', 'estacion_destino', 'distancia_km']);
+    });
+
+    it('returns 422 when the code is already taken', function () {
+        RutaFerroviaria::factory()->create(['codigo_ruta' => 'RT-001']);
+
+        $this->actingAs(Usuario::factory()->conPermisos(['rutas.crear'])->create())
+            ->postJson(route('rutas.store'), ['codigo_ruta' => 'RT-001'])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['codigo_ruta' => 'The codigo ruta has already been taken.']);
+    });
+
+    it('returns 422 when origin and destination are the same station', function () {
+        $this->actingAs(Usuario::factory()->conPermisos(['rutas.crear'])->create())
+            ->postJson(route('rutas.store'), ['estacion_origen' => 'Trujillo', 'estacion_destino' => 'Trujillo'])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['estacion_destino' => 'The estacion destino field and estacion origen must be different.']);
+    });
+});
+
+describe('update', function () {
+    it('updates the route', function () {
+        $ruta = RutaFerroviaria::factory()->create();
+
+        $this->actingAs(Usuario::factory()->conPermisos(['rutas.editar'])->create())
+            ->patchJson(route('rutas.update', $ruta), ['estado_ruta' => 'Inactiva'])
+            ->assertOk()
+            ->assertJsonPath('estado_ruta', 'Inactiva');
+
+        expect($ruta->fresh()->estado_ruta)->toBe('Inactiva');
+    });
+
+    it('allows keeping the route its own code', function () {
+        $ruta = RutaFerroviaria::factory()->create();
+
+        $this->actingAs(Usuario::factory()->conPermisos(['rutas.editar'])->create())
+            ->patchJson(route('rutas.update', $ruta), ['codigo_ruta' => $ruta->codigo_ruta])
+            ->assertOk();
+    });
+
+    it('returns 403 without the rutas.editar permission', function () {
+        $ruta = RutaFerroviaria::factory()->create();
+
+        $this->actingAs(Usuario::factory()->create())
+            ->patchJson(route('rutas.update', $ruta), ['estado_ruta' => 'Inactiva'])
+            ->assertForbidden();
+
+        expect($ruta->fresh()->estado_ruta)->toBe('Activa');
+    });
+});
+
+describe('destroy', function () {
+    it('deletes the route and its attractions', function () {
+        $atractivo = AtractivoTuristico::factory()->create();
+
+        $this->actingAs(Usuario::factory()->conPermisos(['rutas.eliminar'])->create())
+            ->deleteJson(route('rutas.destroy', $atractivo->ruta))
+            ->assertOk();
+
+        $this->assertModelMissing($atractivo->ruta);
+        $this->assertModelMissing($atractivo);
+    });
+
+    it('returns 409 when the route has trips', function () {
+        $viaje = Viaje::factory()->create();
+
+        $this->actingAs(Usuario::factory()->conPermisos(['rutas.eliminar'])->create())
+            ->deleteJson(route('rutas.destroy', $viaje->ruta))
+            ->assertConflict()
+            ->assertJsonPath('mensaje', 'La ruta tiene viajes asignados');
+
+        $this->assertModelExists($viaje->ruta);
+    });
+
+    it('returns 403 without the rutas.eliminar permission', function () {
+        $ruta = RutaFerroviaria::factory()->create();
+
+        $this->actingAs(Usuario::factory()->create())
+            ->deleteJson(route('rutas.destroy', $ruta))
+            ->assertForbidden();
+
+        $this->assertModelExists($ruta);
+    });
+});
