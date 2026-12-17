@@ -3,6 +3,7 @@ export type User = {
     id_rol: number;
     nombre: string;
     apellido: string;
+    name: string;
     identificacion: string;
     email: string;
     username: string;
