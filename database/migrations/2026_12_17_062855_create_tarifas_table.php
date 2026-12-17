@@ -12,7 +12,13 @@ return new class extends Migration
     public function up(): void
     {
         Schema::create('tarifas', function (Blueprint $table) {
-            $table->id();
+            $table->id('id_tarifa');
+            $table->foreignId('id_viaje')->constrained('viajes', 'id_viaje')->cascadeOnDelete();
+            $table->string('tipo_pasajero', 30);
+            $table->double('valor_base');
+            $table->double('porcentaje_descuento')->default(0);
+            $table->string('condicion_elegibilidad', 150)->nullable();
+            $table->boolean('vigente')->default(true);
             $table->timestamps();
         });
     }

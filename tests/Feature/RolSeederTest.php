@@ -33,6 +33,9 @@ test('rol seeder adds missing permissions to an existing role without removing o
 
     expect(Rol::where('nombre', 'Operador')->sole()->permisos)->toEqualCanonicalizing([
         'rutas.editar', 'viajes.crear', 'viajes.editar', 'viajes.eliminar',
+        'tarifas.crear', 'tarifas.editar', 'tarifas.eliminar',
+        'incidencias.ver', 'incidencias.crear', 'incidencias.editar', 'incidencias.eliminar',
+        'notificaciones.enviar',
     ]);
 });
 

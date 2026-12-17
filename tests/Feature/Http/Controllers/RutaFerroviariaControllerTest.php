@@ -115,15 +115,25 @@ describe('update', function () {
 });
 
 describe('destroy', function () {
-    it('deletes the route and its attractions', function () {
+    it('deletes a route without trips or attractions', function () {
+        $ruta = RutaFerroviaria::factory()->create();
+
+        $this->actingAs(Usuario::factory()->conPermisos(['rutas.eliminar'])->create())
+            ->deleteJson(route('rutas.destroy', $ruta))
+            ->assertOk();
+
+        $this->assertModelMissing($ruta);
+    });
+
+    it('returns 409 when the route has tourist attractions', function () {
         $atractivo = AtractivoTuristico::factory()->create();
 
         $this->actingAs(Usuario::factory()->conPermisos(['rutas.eliminar'])->create())
             ->deleteJson(route('rutas.destroy', $atractivo->ruta))
-            ->assertOk();
+            ->assertConflict()
+            ->assertJsonPath('mensaje', 'La ruta tiene atractivos turísticos asociados');
 
-        $this->assertModelMissing($atractivo->ruta);
-        $this->assertModelMissing($atractivo);
+        $this->assertModelExists($atractivo);
     });
 
     it('returns 409 when the route has trips', function () {

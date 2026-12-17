@@ -3,63 +3,81 @@
 namespace App\Http\Controllers;
 
 use App\Models\Notificacion;
+use App\Models\Usuario;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\Rule;
 
 class NotificacionController extends Controller
 {
     /**
-     * Display a listing of the resource.
+     * Display the authenticated user's notifications, newest first.
      */
-    public function index()
+    public function index(Request $request): JsonResponse
     {
-        //
+        Gate::authorize('viewAny', Notificacion::class);
+
+        return response()->json($request->user()->notificaciones()->latest()->get());
     }
 
     /**
-     * Show the form for creating a new resource.
+     * Display the given notification.
      */
-    public function create()
+    public function show(Notificacion $notificacion): JsonResponse
     {
-        //
+        Gate::authorize('view', $notificacion);
+
+        return response()->json($notificacion);
     }
 
     /**
-     * Store a newly created resource in storage.
+     * Send a notification to a user.
      */
-    public function store(Request $request)
+    public function store(Request $request): JsonResponse
     {
-        //
+        Gate::authorize('create', Notificacion::class);
+
+        $data = $request->validate([
+            'id_usuario' => ['required', 'integer', 'exists:usuarios,id_usuario'],
+            'titulo' => ['required', 'string', 'max:120'],
+            'mensaje' => ['required', 'string'],
+            'tipo' => ['sometimes', 'required', Rule::in(['General', 'Reserva', 'Pago', 'Viaje', 'Incidencia'])],
+            'canal' => ['sometimes', 'required', Rule::in(['Sistema', 'Email', 'SMS'])],
+        ]);
+
+        $notificacion = Notificacion::enviar(
+            Usuario::findOrFail($data['id_usuario']),
+            $data['titulo'],
+            $data['mensaje'],
+            $data['tipo'] ?? 'General',
+            $data['canal'] ?? 'Sistema',
+        );
+
+        return response()->json($notificacion, 201);
     }
 
     /**
-     * Display the specified resource.
+     * Mark the given notification as read.
      */
-    public function show(Notificacion $notificacion)
+    public function update(Notificacion $notificacion): JsonResponse
     {
-        //
+        Gate::authorize('update', $notificacion);
+
+        $notificacion->marcarLeida();
+
+        return response()->json($notificacion);
     }
 
     /**
-     * Show the form for editing the specified resource.
+     * Remove the given notification.
      */
-    public function edit(Notificacion $notificacion)
+    public function destroy(Notificacion $notificacion): JsonResponse
     {
-        //
-    }
+        Gate::authorize('delete', $notificacion);
 
-    /**
-     * Update the specified resource in storage.
-     */
-    public function update(Request $request, Notificacion $notificacion)
-    {
-        //
-    }
+        $notificacion->delete();
 
-    /**
-     * Remove the specified resource from storage.
-     */
-    public function destroy(Notificacion $notificacion)
-    {
-        //
+        return response()->json(['mensaje' => 'Notificación eliminada']);
     }
 }

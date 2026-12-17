@@ -26,3 +26,9 @@ it('lets administrators manage attractions', function (string $habilidad) {
 
     expect(Usuario::factory()->administrador()->create()->can($habilidad, $argumento))->toBeTrue();
 })->with(['create', 'update', 'delete']);
+
+it('lets only a role with atractivos.acreditar accredit attractions', function () {
+    expect(Usuario::factory()->conPermisos(['atractivos.acreditar'])->create()->can('acreditar', AtractivoTuristico::class))->toBeTrue()
+        ->and(Usuario::factory()->conPermisos(['atractivos.editar'])->create()->can('acreditar', AtractivoTuristico::class))->toBeFalse()
+        ->and(Usuario::factory()->administrador()->create()->can('acreditar', AtractivoTuristico::class))->toBeTrue();
+});

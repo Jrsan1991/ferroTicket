@@ -6,7 +6,6 @@ use App\Models\AtractivoTuristico;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
-use Illuminate\Validation\Rule;
 
 class AtractivoTuristicoController extends Controller
 {
@@ -17,7 +16,7 @@ class AtractivoTuristicoController extends Controller
     {
         Gate::authorize('viewAny', AtractivoTuristico::class);
 
-        return response()->json(AtractivoTuristico::with('ruta')->orderBy('nombre')->get());
+        return response()->json(AtractivoTuristico::with('ruta')->orderBy('nombre_emprendimiento')->get());
     }
 
     /**
@@ -39,11 +38,17 @@ class AtractivoTuristicoController extends Controller
 
         $data = $request->validate($this->atractivoRules());
 
+        if ($data['acreditado_oficial'] ?? false) {
+            Gate::authorize('acreditar', AtractivoTuristico::class);
+        }
+
         return response()->json(AtractivoTuristico::create($data)->load('ruta'), 201);
     }
 
     /**
      * Update the given tourist attraction.
+     *
+     * Granting or revoking the official accreditation also requires the atractivos.acreditar permission.
      */
     public function update(Request $request, AtractivoTuristico $atractivo): JsonResponse
     {
@@ -52,6 +57,10 @@ class AtractivoTuristicoController extends Controller
         $data = $request->validate(
             collect($this->atractivoRules())->map(fn (array $rules) => ['sometimes', ...$rules])->all(),
         );
+
+        if (array_key_exists('acreditado_oficial', $data) && (bool) $data['acreditado_oficial'] !== $atractivo->acreditado_oficial) {
+            Gate::authorize('acreditar', AtractivoTuristico::class);
+        }
 
         $atractivo->update($data);
 
@@ -79,11 +88,11 @@ class AtractivoTuristicoController extends Controller
     {
         return [
             'id_ruta' => ['required', 'integer', 'exists:rutas_ferroviarias,id_ruta'],
-            'nombre' => ['required', 'string', 'max:120'],
-            'descripcion' => ['nullable', 'string'],
-            'ubicacion' => ['nullable', 'string', 'max:120'],
-            'tipo_atractivo' => ['nullable', 'string', 'max:50'],
-            'estado' => ['sometimes', 'required', Rule::in(['Activo', 'Inactivo'])],
+            'id_usuario' => ['nullable', 'integer', 'exists:usuarios,id_usuario'],
+            'nombre_emprendimiento' => ['required', 'string', 'max:120'],
+            'categoria' => ['required', 'string', 'max:50'],
+            'descripcion' => ['required', 'string'],
+            'acreditado_oficial' => ['sometimes', 'boolean'],
         ];
     }
 }

@@ -48,4 +48,12 @@ class AtractivoTuristicoPolicy
     {
         return $usuario->tienePermiso('atractivos.eliminar');
     }
+
+    /**
+     * Determine whether the user can grant or revoke the official accreditation of attractions.
+     */
+    public function acreditar(Usuario $usuario): bool
+    {
+        return $usuario->tienePermiso('atractivos.acreditar');
+    }
 }

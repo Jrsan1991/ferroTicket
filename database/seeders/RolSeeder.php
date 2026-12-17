@@ -44,19 +44,28 @@ class RolSeeder extends Seeder
             ],
             'Operador' => [
                 'descripcion' => 'Usuario con permisos de operador',
-                'permisos' => ['viajes.crear', 'viajes.editar', 'viajes.eliminar'],
+                'permisos' => [
+                    'viajes.crear', 'viajes.editar', 'viajes.eliminar',
+                    'tarifas.crear', 'tarifas.editar', 'tarifas.eliminar',
+                    'incidencias.ver', 'incidencias.crear', 'incidencias.editar', 'incidencias.eliminar',
+                    'notificaciones.enviar',
+                ],
             ],
             'Seguridad' => [
                 'descripcion' => 'Usuario con permisos de seguridad',
-                'permisos' => [],
+                'permisos' => ['incidencias.ver', 'incidencias.crear', 'incidencias.editar'],
             ],
             'Boleteria' => [
                 'descripcion' => 'Usuario con permisos de boleteria',
-                'permisos' => [],
+                'permisos' => [
+                    'reservas.ver', 'reservas.editar',
+                    'boletos.ver', 'boletos.anular',
+                    'pagos.ver', 'pagos.registrar', 'pagos.editar',
+                ],
             ],
             'Control' => [
                 'descripcion' => 'Usuario con permisos de control',
-                'permisos' => [],
+                'permisos' => ['boletos.ver', 'validaciones.ver', 'validaciones.registrar', 'incidencias.crear'],
             ],
         ];
     }

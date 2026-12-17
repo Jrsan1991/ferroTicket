@@ -2,9 +2,81 @@
 
 namespace App\Models;
 
+use Database\Factories\BitacoraAuditoriaFactory;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Table;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
+/**
+ * @property int $id_bitacora
+ * @property int|null $id_usuario
+ * @property string $accion
+ * @property string $entidad
+ * @property int|null $id_entidad
+ * @property array<string, mixed>|null $valores_anteriores
+ * @property array<string, mixed>|null $valores_nuevos
+ * @property string|null $direccion_ip
+ * @property string|null $user_agent
+ */
+#[Table('bitacora_auditoria', key: 'id_bitacora')]
+#[Fillable([
+    'id_usuario',
+    'accion',
+    'entidad',
+    'id_entidad',
+    'valores_anteriores',
+    'valores_nuevos',
+    'direccion_ip',
+    'user_agent',
+])]
 class BitacoraAuditoria extends Model
 {
-    //
+    /** @use HasFactory<BitacoraAuditoriaFactory> */
+    use HasFactory;
+
+    /**
+     * Get the user who performed the audited action.
+     *
+     * @return BelongsTo<Usuario, $this>
+     */
+    public function usuario(): BelongsTo
+    {
+        return $this->belongsTo(Usuario::class, 'id_usuario', 'id_usuario');
+    }
+
+    /**
+     * Record an action performed on the given model by the current user.
+     *
+     * @param  array<string, mixed>|null  $valoresAnteriores
+     * @param  array<string, mixed>|null  $valoresNuevos
+     */
+    public static function registrar(string $accion, Model $entidad, ?array $valoresAnteriores = null, ?array $valoresNuevos = null): self
+    {
+        return static::create([
+            'id_usuario' => auth()->id(),
+            'accion' => $accion,
+            'entidad' => class_basename($entidad),
+            'id_entidad' => $entidad->getKey(),
+            'valores_anteriores' => $valoresAnteriores,
+            'valores_nuevos' => $valoresNuevos,
+            'direccion_ip' => request()->ip(),
+            'user_agent' => request()->userAgent(),
+        ]);
+    }
+
+    /**
+     * Get the attributes that should be cast.
+     *
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'id_entidad' => 'integer',
+            'valores_anteriores' => 'array',
+            'valores_nuevos' => 'array',
+        ];
+    }
 }

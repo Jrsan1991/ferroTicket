@@ -1,0 +1,182 @@
+<?php
+
+use App\Models\BitacoraAuditoria;
+use App\Models\Boleto;
+use App\Models\Reserva;
+use App\Models\Tarifa;
+use App\Models\Usuario;
+use App\Models\Viaje;
+
+it('returns 401 when a guest requests the reservations', function () {
+    $this->getJson(route('reservas.index'))->assertUnauthorized();
+});
+
+describe('index', function () {
+    it('lists only the reservations of a user without reservas.ver', function () {
+        $usuario = Usuario::factory()->create();
+        $propia = Reserva::factory()->for($usuario, 'usuario')->create();
+        Reserva::factory()->create();
+
+        $this->actingAs($usuario)
+            ->getJson(route('reservas.index'))
+            ->assertOk()
+            ->assertJsonCount(1)
+            ->assertJsonPath('0.id_reserva', $propia->id_reserva);
+    });
+
+    it('lists every reservation with the reservas.ver permission', function () {
+        Reserva::factory()->count(2)->create();
+
+        $this->actingAs(Usuario::factory()->conPermisos(['reservas.ver'])->create())
+            ->getJson(route('reservas.index'))
+            ->assertOk()
+            ->assertJsonCount(2);
+    });
+});
+
+describe('show', function () {
+    it('shows the reservation to its owner', function () {
+        $reserva = Reserva::factory()->create();
+
+        $this->actingAs($reserva->usuario)
+            ->getJson(route('reservas.show', $reserva))
+            ->assertOk()
+            ->assertJsonPath('id_reserva', $reserva->id_reserva);
+    });
+
+    it('returns 403 for another user reservation', function () {
+        $this->actingAs(Usuario::factory()->create())
+            ->getJson(route('reservas.show', Reserva::factory()->create()))
+            ->assertForbidden();
+    });
+});
+
+describe('store', function () {
+    it('reserves seats priced with the valid fare of each passenger type', function () {
+        $viaje = Viaje::factory()->create(['capacidad_total' => 10, 'asientos_disponibles' => 10]);
+        $adulto = Tarifa::factory()->for($viaje->ruta, 'ruta')->create(['precio' => 20]);
+        $nino = Tarifa::factory()->for($viaje->ruta, 'ruta')->paraTipo('Nino')->create(['precio' => 10]);
+        $usuario = Usuario::factory()->create();
+
+        $this->actingAs($usuario)
+            ->postJson(route('reservas.store'), [
+                'id_viaje' => $viaje->id_viaje,
+                'pasajeros' => [
+                    ['nombre' => 'Ana', 'apellido' => 'Paz', 'identificacion' => '1100000001', 'tipo_pasajero' => 'Adulto'],
+                    ['nombre' => 'Luis', 'apellido' => 'Paz', 'identificacion' => '1100000002', 'tipo_pasajero' => 'Nino'],
+                ],
+            ])
+            ->assertCreated()
+            ->assertJsonPath('monto_total', '30.00')
+            ->assertJsonPath('estado_reserva', 'Pendiente')
+            ->assertJsonCount(2, 'pasajeros');
+
+        $reserva = $usuario->reservas()->sole();
+
+        expect($reserva->cantidad_pasajeros)->toBe(2)
+            ->and($reserva->boletos()->pluck('estado_boleto')->unique()->all())->toBe(['Pendiente'])
+            ->and($reserva->boletos()->pluck('id_tarifa')->all())->toEqualCanonicalizing([$adulto->id_tarifa, $nino->id_tarifa])
+            ->and($viaje->fresh()->asientos_disponibles)->toBe(8);
+
+        $this->assertDatabaseHas(BitacoraAuditoria::class, [
+            'accion' => 'Crear', 'entidad' => 'Reserva', 'id_entidad' => $reserva->id_reserva, 'id_usuario' => $usuario->id_usuario,
+        ]);
+    });
+
+    it('returns 422 when required fields are missing', function () {
+        $this->actingAs(Usuario::factory()->create())
+            ->postJson(route('reservas.store'), [])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['id_viaje', 'pasajeros']);
+    });
+
+    it('returns 422 when the trip does not accept reservations', function () {
+        $viaje = Viaje::factory()->cancelado()->create();
+
+        $this->actingAs(Usuario::factory()->create())
+            ->postJson(route('reservas.store'), [
+                'id_viaje' => $viaje->id_viaje,
+                'pasajeros' => [['nombre' => 'Ana', 'apellido' => 'Paz', 'identificacion' => '1100000001', 'tipo_pasajero' => 'Adulto']],
+            ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['id_viaje' => 'El viaje no admite reservas.']);
+    });
+
+    it('returns 422 when there are not enough seats', function () {
+        $viaje = Viaje::factory()->create(['capacidad_total' => 10, 'asientos_disponibles' => 1]);
+        Tarifa::factory()->for($viaje->ruta, 'ruta')->create();
+
+        $this->actingAs(Usuario::factory()->create())
+            ->postJson(route('reservas.store'), [
+                'id_viaje' => $viaje->id_viaje,
+                'pasajeros' => [
+                    ['nombre' => 'Ana', 'apellido' => 'Paz', 'identificacion' => '1100000001', 'tipo_pasajero' => 'Adulto'],
+                    ['nombre' => 'Luis', 'apellido' => 'Paz', 'identificacion' => '1100000002', 'tipo_pasajero' => 'Adulto'],
+                ],
+            ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['pasajeros' => 'Solo quedan 1 asientos disponibles.']);
+
+        expect($viaje->fresh()->asientos_disponibles)->toBe(1);
+    });
+
+    it('returns 422 when no fare is valid for a passenger type', function () {
+        $viaje = Viaje::factory()->create();
+        Tarifa::factory()->for($viaje->ruta, 'ruta')->vencida()->create();
+
+        $this->actingAs(Usuario::factory()->create())
+            ->postJson(route('reservas.store'), [
+                'id_viaje' => $viaje->id_viaje,
+                'pasajeros' => [['nombre' => 'Ana', 'apellido' => 'Paz', 'identificacion' => '1100000001', 'tipo_pasajero' => 'Adulto']],
+            ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['pasajeros.0.tipo_pasajero' => 'No existe una tarifa vigente para el tipo de pasajero Adulto.']);
+
+        expect(Reserva::count())->toBe(0);
+    });
+});
+
+describe('update', function () {
+    it('cancels the reservation, voids its tickets and releases their seats', function () {
+        $viaje = Viaje::factory()->create(['capacidad_total' => 10, 'asientos_disponibles' => 8]);
+        $reserva = Reserva::factory()->for($viaje)->confirmada()->create(['cantidad_pasajeros' => 2]);
+        Boleto::factory()->count(2)->for($reserva)->create();
+
+        $this->actingAs($reserva->usuario)
+            ->patchJson(route('reservas.update', $reserva), ['estado_reserva' => 'Cancelada'])
+            ->assertOk()
+            ->assertJsonPath('estado_reserva', 'Cancelada');
+
+        expect($reserva->boletos()->pluck('estado_boleto')->unique()->all())->toBe(['Anulado'])
+            ->and($viaje->fresh()->asientos_disponibles)->toBe(10);
+    });
+
+    it('returns 409 when the reservation is already cancelled', function () {
+        $reserva = Reserva::factory()->cancelada()->create();
+
+        $this->actingAs($reserva->usuario)
+            ->patchJson(route('reservas.update', $reserva), ['estado_reserva' => 'Cancelada'])
+            ->assertConflict()
+            ->assertJsonPath('mensaje', 'La reserva ya está cancelada');
+    });
+
+    it('returns 409 when the trip has already departed', function () {
+        $viaje = Viaje::factory()->create(['fecha_hora_salida' => now()->subHour(), 'fecha_hora_llegada' => now()->addHour()]);
+        $reserva = Reserva::factory()->for($viaje)->confirmada()->create();
+
+        $this->actingAs($reserva->usuario)
+            ->patchJson(route('reservas.update', $reserva), ['estado_reserva' => 'Cancelada'])
+            ->assertConflict()
+            ->assertJsonPath('mensaje', 'No se puede cancelar la reserva de un viaje que ya partió');
+    });
+
+    it('returns 403 for another user reservation', function () {
+        $reserva = Reserva::factory()->create();
+
+        $this->actingAs(Usuario::factory()->create())
+            ->patchJson(route('reservas.update', $reserva), ['estado_reserva' => 'Cancelada'])
+            ->assertForbidden();
+
+        expect($reserva->fresh()->estado_reserva)->toBe('Pendiente');
+    });
+});

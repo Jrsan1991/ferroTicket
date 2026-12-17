@@ -57,6 +57,16 @@ class RutaFerroviaria extends Model
     }
 
     /**
+     * Get the fares defined for this railway route.
+     *
+     * @return HasMany<Tarifa, $this>
+     */
+    public function tarifas(): HasMany
+    {
+        return $this->hasMany(Tarifa::class, 'id_ruta', 'id_ruta');
+    }
+
+    /**
      * Scope the query to active routes.
      *
      * @param  Builder<RutaFerroviaria>  $query

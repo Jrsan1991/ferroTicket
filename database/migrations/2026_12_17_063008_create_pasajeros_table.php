@@ -12,8 +12,18 @@ return new class extends Migration
     public function up(): void
     {
         Schema::create('pasajeros', function (Blueprint $table) {
-            $table->id();
+            $table->id('id_pasajero');
+            $table->foreignId('id_reserva')
+                ->constrained('reservas', 'id_reserva')
+                ->cascadeOnDelete();
+            $table->string('nombre', 60);
+            $table->string('apellido', 60);
+            $table->string('identificacion', 20);
+            $table->date('fecha_nacimiento')->nullable();
+            $table->string('tipo_pasajero', 30); // Adulto, Nino, Tercera edad, Discapacidad, Estudiante
             $table->timestamps();
+
+            $table->unique(['id_reserva', 'identificacion']);
         });
     }
 

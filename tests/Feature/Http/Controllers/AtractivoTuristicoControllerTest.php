@@ -39,15 +39,49 @@ describe('store', function () {
         $this->actingAs(Usuario::factory()->conPermisos(['atractivos.crear'])->create())
             ->postJson(route('atractivos.store'), [
                 'id_ruta' => $ruta->id_ruta,
-                'nombre' => 'Chan Chan',
-                'tipo_atractivo' => 'Histórico',
+                'nombre_emprendimiento' => 'Dulces de Salinas',
+                'categoria' => 'Gastronomía',
+                'descripcion' => 'Dulces artesanales de la comunidad.',
             ])
             ->assertCreated()
-            ->assertJsonPath('nombre', 'Chan Chan');
+            ->assertJsonPath('nombre_emprendimiento', 'Dulces de Salinas')
+            ->assertJsonPath('acreditado_oficial', false);
 
         expect($ruta->atractivos()->sole())
-            ->tipo_atractivo->toBe('Histórico')
-            ->estado->toBe('Activo');
+            ->categoria->toBe('Gastronomía')
+            ->acreditado_oficial->toBeFalse();
+    });
+
+    it('creates an accredited attraction with the atractivos.acreditar permission', function () {
+        $ruta = RutaFerroviaria::factory()->create();
+
+        $this->actingAs(Usuario::factory()->conPermisos(['atractivos.crear', 'atractivos.acreditar'])->create())
+            ->postJson(route('atractivos.store'), [
+                'id_ruta' => $ruta->id_ruta,
+                'nombre_emprendimiento' => 'Dulces de Salinas',
+                'categoria' => 'Gastronomía',
+                'descripcion' => 'Dulces artesanales de la comunidad.',
+                'acreditado_oficial' => true,
+            ])
+            ->assertCreated();
+
+        expect($ruta->atractivos()->sole()->acreditado_oficial)->toBeTrue();
+    });
+
+    it('returns 403 when creating an accredited attraction without the atractivos.acreditar permission', function () {
+        $ruta = RutaFerroviaria::factory()->create();
+
+        $this->actingAs(Usuario::factory()->conPermisos(['atractivos.crear'])->create())
+            ->postJson(route('atractivos.store'), [
+                'id_ruta' => $ruta->id_ruta,
+                'nombre_emprendimiento' => 'Dulces de Salinas',
+                'categoria' => 'Gastronomía',
+                'descripcion' => 'Dulces artesanales de la comunidad.',
+                'acreditado_oficial' => true,
+            ])
+            ->assertForbidden();
+
+        expect($ruta->atractivos()->exists())->toBeFalse();
     });
 
     it('returns 403 without the atractivos.crear permission', function () {
@@ -60,7 +94,7 @@ describe('store', function () {
         $this->actingAs(Usuario::factory()->conPermisos(['atractivos.crear'])->create())
             ->postJson(route('atractivos.store'), [])
             ->assertUnprocessable()
-            ->assertJsonValidationErrors(['id_ruta', 'nombre']);
+            ->assertJsonValidationErrors(['id_ruta', 'nombre_emprendimiento', 'categoria', 'descripcion']);
     });
 
     it('returns 422 when the route does not exist', function () {
@@ -76,21 +110,53 @@ describe('update', function () {
         $atractivo = AtractivoTuristico::factory()->create();
 
         $this->actingAs(Usuario::factory()->conPermisos(['atractivos.editar'])->create())
-            ->patchJson(route('atractivos.update', $atractivo), ['estado' => 'Inactivo'])
+            ->patchJson(route('atractivos.update', $atractivo), ['categoria' => 'Artesanía'])
             ->assertOk()
-            ->assertJsonPath('estado', 'Inactivo');
+            ->assertJsonPath('categoria', 'Artesanía');
 
-        expect($atractivo->fresh()->estado)->toBe('Inactivo');
+        expect($atractivo->fresh()->categoria)->toBe('Artesanía');
+    });
+
+    it('accepts an unchanged accreditation without the atractivos.acreditar permission', function () {
+        $atractivo = AtractivoTuristico::factory()->create();
+
+        $this->actingAs(Usuario::factory()->conPermisos(['atractivos.editar'])->create())
+            ->patchJson(route('atractivos.update', $atractivo), ['acreditado_oficial' => false, 'categoria' => 'Artesanía'])
+            ->assertOk();
+    });
+
+    it('grants and revokes the accreditation with the atractivos.acreditar permission', function (bool $actual, bool $nuevo) {
+        $atractivo = AtractivoTuristico::factory()->create(['acreditado_oficial' => $actual]);
+
+        $this->actingAs(Usuario::factory()->conPermisos(['atractivos.editar', 'atractivos.acreditar'])->create())
+            ->patchJson(route('atractivos.update', $atractivo), ['acreditado_oficial' => $nuevo])
+            ->assertOk()
+            ->assertJsonPath('acreditado_oficial', $nuevo);
+
+        expect($atractivo->fresh()->acreditado_oficial)->toBe($nuevo);
+    })->with([
+        'grant' => [false, true],
+        'revoke' => [true, false],
+    ]);
+
+    it('returns 403 when changing the accreditation without the atractivos.acreditar permission', function () {
+        $atractivo = AtractivoTuristico::factory()->create();
+
+        $this->actingAs(Usuario::factory()->conPermisos(['atractivos.editar'])->create())
+            ->patchJson(route('atractivos.update', $atractivo), ['acreditado_oficial' => true])
+            ->assertForbidden();
+
+        expect($atractivo->fresh()->acreditado_oficial)->toBeFalse();
     });
 
     it('returns 403 without the atractivos.editar permission', function () {
         $atractivo = AtractivoTuristico::factory()->create();
 
         $this->actingAs(Usuario::factory()->create())
-            ->patchJson(route('atractivos.update', $atractivo), ['estado' => 'Inactivo'])
+            ->patchJson(route('atractivos.update', $atractivo), ['categoria' => 'Artesanía'])
             ->assertForbidden();
 
-        expect($atractivo->fresh()->estado)->toBe('Activo');
+        expect($atractivo->fresh()->categoria)->not->toBe('Artesanía');
     });
 });
 

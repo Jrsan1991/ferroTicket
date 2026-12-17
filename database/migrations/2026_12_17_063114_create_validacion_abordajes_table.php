@@ -11,8 +11,19 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::create('validacion_abordajes', function (Blueprint $table) {
-            $table->id();
+        Schema::create('validaciones_abordaje', function (Blueprint $table) {
+            $table->id('id_validacion');
+            $table->foreignId('id_boleto')
+                ->constrained('boletos', 'id_boleto')
+                ->restrictOnDelete();
+            $table->foreignId('id_usuario')
+                ->nullable()
+                ->constrained('usuarios', 'id_usuario')
+                ->nullOnDelete(); // Personal de control que valido
+            $table->string('estacion', 80);
+            $table->string('resultado', 20); // Aprobado, Rechazado
+            $table->text('observacion')->nullable();
+            $table->dateTime('fecha_hora_validacion');
             $table->timestamps();
         });
     }
@@ -22,6 +33,6 @@ return new class extends Migration
      */
     public function down(): void
     {
-        Schema::dropIfExists('validacion_abordajes');
+        Schema::dropIfExists('validaciones_abordaje');
     }
 };

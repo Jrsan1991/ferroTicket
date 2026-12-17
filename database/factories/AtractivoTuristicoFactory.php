@@ -4,6 +4,7 @@ namespace Database\Factories;
 
 use App\Models\AtractivoTuristico;
 use App\Models\RutaFerroviaria;
+use App\Models\Usuario;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
@@ -20,21 +21,31 @@ class AtractivoTuristicoFactory extends Factory
     {
         return [
             'id_ruta' => RutaFerroviaria::factory(),
-            'nombre' => fake()->words(3, true),
-            'descripcion' => fake()->sentence(),
-            'ubicacion' => fake()->city(),
-            'tipo_atractivo' => fake()->randomElement(['Natural', 'Cultural', 'Histórico', 'Gastronómico']),
-            'estado' => 'Activo',
+            'id_usuario' => null,
+            'nombre_emprendimiento' => fake()->company(),
+            'categoria' => fake()->randomElement(['Gastronomía', 'Artesanía', 'Hospedaje', 'Turismo comunitario', 'Naturaleza']),
+            'descripcion' => fake()->paragraph(),
+            'acreditado_oficial' => false,
         ];
     }
 
     /**
-     * Indicate that the attraction is inactive.
+     * Indicate that the attraction is officially accredited.
      */
-    public function inactivo(): static
+    public function acreditado(): static
     {
         return $this->state(fn (array $attributes) => [
-            'estado' => 'Inactivo',
+            'acreditado_oficial' => true,
+        ]);
+    }
+
+    /**
+     * Indicate that the venture is managed by a registered user.
+     */
+    public function conResponsable(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'id_usuario' => Usuario::factory(),
         ]);
     }
 }

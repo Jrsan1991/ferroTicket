@@ -87,6 +87,26 @@ class Usuario extends Authenticatable implements MustVerifyEmail, PasskeyUser
     }
 
     /**
+     * Get the reservations made by the user.
+     *
+     * @return HasMany<Reserva, $this>
+     */
+    public function reservas(): HasMany
+    {
+        return $this->hasMany(Reserva::class, 'id_usuario', 'id_usuario');
+    }
+
+    /**
+     * Get the in-app notifications sent to the user.
+     *
+     * @return HasMany<Notificacion, $this>
+     */
+    public function notificaciones(): HasMany
+    {
+        return $this->hasMany(Notificacion::class, 'id_usuario', 'id_usuario');
+    }
+
+    /**
      * Determine if the user's role grants the given permission.
      */
     public function tienePermiso(string $permiso): bool

@@ -15,12 +15,12 @@ return new class extends Migration
             $table->id('id_atractivo');
             $table->foreignId('id_ruta')
                 ->constrained('rutas_ferroviarias', 'id_ruta')
-                ->cascadeOnDelete();
-            $table->string('nombre', 120);
-            $table->text('descripcion')->nullable();
-            $table->string('ubicacion', 120)->nullable();
-            $table->string('tipo_atractivo', 50)->nullable();
-            $table->string('estado', 25)->default('Activo');
+                ->restrictOnDelete();
+            $table->foreignId('id_usuario')->nullable()->constrained('usuarios', 'id_usuario')->nullOnDelete();
+            $table->string('nombre_emprendimiento', 120);
+            $table->string('categoria', 50);
+            $table->text('descripcion');
+            $table->boolean('acreditado_oficial')->default(false);
             $table->timestamps();
         });
     }

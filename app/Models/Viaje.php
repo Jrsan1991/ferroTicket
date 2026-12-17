@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 
 /**
@@ -43,6 +44,34 @@ class Viaje extends Model
     public function ruta(): BelongsTo
     {
         return $this->belongsTo(RutaFerroviaria::class, 'id_ruta', 'id_ruta');
+    }
+
+    /**
+     * Get the reservations made for this trip.
+     *
+     * @return HasMany<Reserva, $this>
+     */
+    public function reservas(): HasMany
+    {
+        return $this->hasMany(Reserva::class, 'id_viaje', 'id_viaje');
+    }
+
+    /**
+     * Get the operational incidents reported on this trip.
+     *
+     * @return HasMany<IncidenciaOperativa, $this>
+     */
+    public function incidencias(): HasMany
+    {
+        return $this->hasMany(IncidenciaOperativa::class, 'id_viaje', 'id_viaje');
+    }
+
+    /**
+     * Determine if the trip still accepts new reservations.
+     */
+    public function aceptaReservas(): bool
+    {
+        return $this->estado_viaje === 'Programado' && $this->fecha_hora_salida->isFuture();
     }
 
     /**

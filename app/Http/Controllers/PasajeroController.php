@@ -2,64 +2,76 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\BitacoraAuditoria;
 use App\Models\Pasajero;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\Rule;
 
 class PasajeroController extends Controller
 {
     /**
-     * Display a listing of the resource.
+     * Display a listing of the passengers.
+     *
+     * Users without the reservas.ver permission only get the passengers of their own reservations.
      */
-    public function index()
+    public function index(Request $request): JsonResponse
     {
-        //
+        Gate::authorize('viewAny', Pasajero::class);
+
+        $usuario = $request->user();
+
+        return response()->json(
+            Pasajero::with('reserva')
+                ->unless($usuario->tienePermiso('reservas.ver'), fn ($query) => $query
+                    ->whereRelation('reserva', 'id_usuario', $usuario->id_usuario))
+                ->orderBy('apellido')
+                ->get()
+        );
     }
 
     /**
-     * Show the form for creating a new resource.
+     * Display the given passenger with their ticket.
      */
-    public function create()
+    public function show(Pasajero $pasajero): JsonResponse
     {
-        //
+        Gate::authorize('view', $pasajero);
+
+        return response()->json($pasajero->load(['reserva', 'boleto']));
     }
 
     /**
-     * Store a newly created resource in storage.
+     * Correct the personal data of the given passenger.
+     *
+     * Passengers are created with their reservation, and their type cannot change
+     * because it determined the fare already charged.
      */
-    public function store(Request $request)
+    public function update(Request $request, Pasajero $pasajero): JsonResponse
     {
-        //
-    }
+        Gate::authorize('update', $pasajero);
 
-    /**
-     * Display the specified resource.
-     */
-    public function show(Pasajero $pasajero)
-    {
-        //
-    }
+        $data = $request->validate([
+            'nombre' => ['sometimes', 'required', 'string', 'max:60'],
+            'apellido' => ['sometimes', 'required', 'string', 'max:60'],
+            'identificacion' => [
+                'sometimes', 'required', 'string', 'max:20',
+                Rule::unique('pasajeros', 'identificacion')
+                    ->where('id_reserva', $pasajero->id_reserva)
+                    ->ignore($pasajero->id_pasajero, 'id_pasajero'),
+            ],
+            'fecha_nacimiento' => ['sometimes', 'nullable', 'date', 'before:today'],
+        ]);
 
-    /**
-     * Show the form for editing the specified resource.
-     */
-    public function edit(Pasajero $pasajero)
-    {
-        //
-    }
+        if ($pasajero->reserva->estado_reserva === 'Cancelada') {
+            return response()->json(['mensaje' => 'No se puede modificar un pasajero de una reserva cancelada'], 409);
+        }
 
-    /**
-     * Update the specified resource in storage.
-     */
-    public function update(Request $request, Pasajero $pasajero)
-    {
-        //
-    }
+        $anteriores = $pasajero->only(array_keys($data));
+        $pasajero->update($data);
 
-    /**
-     * Remove the specified resource from storage.
-     */
-    public function destroy(Pasajero $pasajero)
-    {
-        //
+        BitacoraAuditoria::registrar('Actualizar', $pasajero, $anteriores, $data);
+
+        return response()->json($pasajero);
     }
 }
