@@ -17,9 +17,9 @@ use Illuminate\Validation\ValidationException;
 class ReservaController extends Controller
 {
     /**
-     * Display a listing of the reservations, newest first.
+     * Muestra un listado de las reservas, de la más reciente a la más antigua.
      *
-     * Users without the reservas.ver permission only get their own reservations.
+     * Los usuarios sin el permiso reservas.ver solo obtienen sus propias reservas.
      */
     public function index(Request $request): JsonResponse
     {
@@ -36,7 +36,7 @@ class ReservaController extends Controller
     }
 
     /**
-     * Display the given reservation with its passengers, tickets and payments.
+     * Muestra la reserva indicada con sus pasajeros, boletos y pagos.
      */
     public function show(Reserva $reserva): JsonResponse
     {
@@ -46,10 +46,10 @@ class ReservaController extends Controller
     }
 
     /**
-     * Reserve seats on a trip for the given passengers.
+     * Reserva asientos en un viaje para los pasajeros indicados.
      *
-     * Each passenger is priced with the fare valid for their type on the trip date,
-     * and receives a pending ticket that is issued once the reservation is paid.
+     * Cada pasajero se cotiza con la tarifa vigente para su tipo en la fecha del viaje
+     * y recibe un boleto pendiente que se emite una vez pagada la reserva.
      */
     public function store(Request $request): JsonResponse
     {
@@ -115,9 +115,9 @@ class ReservaController extends Controller
     }
 
     /**
-     * Update the given reservation.
+     * Actualiza la reserva indicada.
      *
-     * The only allowed change is cancelling it, which voids its tickets and releases its seats.
+     * El único cambio permitido es cancelarla, lo que anula sus boletos y libera sus asientos.
      */
     public function update(Request $request, Reserva $reserva): JsonResponse
     {
@@ -144,7 +144,7 @@ class ReservaController extends Controller
     }
 
     /**
-     * Find the valid fare for every passenger type in the request, keyed by type.
+     * Busca la tarifa vigente para cada tipo de pasajero en la solicitud, indexada por tipo.
      *
      * @param  array<int, array{tipo_pasajero: string}>  $pasajeros
      * @return array<string, Tarifa>
@@ -166,7 +166,7 @@ class ReservaController extends Controller
     }
 
     /**
-     * Calculate the total amount for the given passengers using their resolved fares.
+     * Calcula el monto total para los pasajeros indicados usando sus tarifas resueltas.
      *
      * @param  array<int, array{tipo_pasajero: string}>  $pasajeros
      * @param  array<string, Tarifa>  $tarifas

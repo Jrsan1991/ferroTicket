@@ -37,7 +37,7 @@ class Viaje extends Model
     use HasFactory;
 
     /**
-     * Get the railway route this trip belongs to.
+     * Obtiene la ruta ferroviaria a la que pertenece este viaje.
      *
      * @return BelongsTo<RutaFerroviaria, $this>
      */
@@ -47,7 +47,7 @@ class Viaje extends Model
     }
 
     /**
-     * Get the reservations made for this trip.
+     * Obtiene las reservas realizadas para este viaje.
      *
      * @return HasMany<Reserva, $this>
      */
@@ -57,7 +57,7 @@ class Viaje extends Model
     }
 
     /**
-     * Get the operational incidents reported on this trip.
+     * Obtiene las incidencias operativas reportadas en este viaje.
      *
      * @return HasMany<IncidenciaOperativa, $this>
      */
@@ -67,7 +67,7 @@ class Viaje extends Model
     }
 
     /**
-     * Determine if the trip still accepts new reservations.
+     * Determina si el viaje todavía acepta nuevas reservas.
      */
     public function aceptaReservas(): bool
     {
@@ -75,7 +75,7 @@ class Viaje extends Model
     }
 
     /**
-     * Get the attributes that should be cast.
+     * Obtiene los atributos que deben convertirse de tipo.
      *
      * @return array<string, string>
      */

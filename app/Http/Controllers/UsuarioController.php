@@ -15,7 +15,7 @@ class UsuarioController extends Controller
     use PasswordValidationRules, ProfileValidationRules;
 
     /**
-     * Display a listing of the users.
+     * Muestra un listado de los usuarios.
      */
     public function index(): JsonResponse
     {
@@ -25,7 +25,7 @@ class UsuarioController extends Controller
     }
 
     /**
-     * Display the given user.
+     * Muestra el usuario indicado.
      */
     public function show(Usuario $usuario): JsonResponse
     {
@@ -35,7 +35,7 @@ class UsuarioController extends Controller
     }
 
     /**
-     * Store a newly created user.
+     * Almacena un nuevo usuario.
      */
     public function store(Request $request): JsonResponse
     {
@@ -55,7 +55,7 @@ class UsuarioController extends Controller
     }
 
     /**
-     * Update the given user.
+     * Actualiza el usuario indicado.
      */
     public function update(Request $request, Usuario $usuario): JsonResponse
     {
@@ -82,7 +82,7 @@ class UsuarioController extends Controller
     }
 
     /**
-     * Remove the given user.
+     * Elimina el usuario indicado.
      */
     public function destroy(Usuario $usuario): JsonResponse
     {
@@ -98,7 +98,7 @@ class UsuarioController extends Controller
     }
 
     /**
-     * Get the validation rules for the optional personal data fields.
+     * Obtiene las reglas de validación para los campos opcionales de datos personales.
      *
      * @return array<string, array<int, string>>
      */

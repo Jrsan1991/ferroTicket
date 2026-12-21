@@ -14,12 +14,12 @@ use Illuminate\Support\Str;
 class UsuarioFactory extends Factory
 {
     /**
-     * The current password being used by the factory.
+     * La contraseña actual utilizada por la fábrica.
      */
     protected static ?string $password;
 
     /**
-     * Define the model's default state.
+     * Define el estado predeterminado del modelo.
      *
      * @return array<string, mixed>
      */
@@ -42,7 +42,7 @@ class UsuarioFactory extends Factory
     }
 
     /**
-     * Indicate that the model's email address should be unverified.
+     * Indica que el correo electrónico del modelo no debe estar verificado.
      */
     public function unverified(): static
     {
@@ -52,7 +52,7 @@ class UsuarioFactory extends Factory
     }
 
     /**
-     * Indicate that the user has an administrator role.
+     * Indica que el usuario tiene un rol de administrador.
      */
     public function administrador(): static
     {
@@ -62,7 +62,7 @@ class UsuarioFactory extends Factory
     }
 
     /**
-     * Indicate that the user's role grants the given permissions.
+     * Indica que el rol del usuario otorga los permisos indicados.
      *
      * @param  array<int, string>  $permisos
      */
@@ -74,7 +74,7 @@ class UsuarioFactory extends Factory
     }
 
     /**
-     * Indicate that the model has two-factor authentication configured.
+     * Indica que el modelo tiene configurada la autenticación de dos factores.
      */
     public function withTwoFactor(): static
     {

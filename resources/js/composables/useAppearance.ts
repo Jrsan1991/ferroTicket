@@ -75,11 +75,11 @@ export function initializeTheme(): void {
         return;
     }
 
-    // Initialize theme from saved preference or default to system...
+    // Inicializa el tema a partir de la preferencia guardada o usa el del sistema por defecto...
     const savedAppearance = getStoredAppearance();
     updateTheme(savedAppearance || 'system');
 
-    // Set up system theme change listener...
+    // Configura el oyente para cambios de tema del sistema...
     mediaQuery()?.addEventListener('change', handleSystemThemeChange);
 }
 
@@ -107,10 +107,10 @@ export function useAppearance(): UseAppearanceReturn {
     function updateAppearance(value: Appearance) {
         appearance.value = value;
 
-        // Store in localStorage for client-side persistence...
+        // Guarda en localStorage para persistencia en el cliente...
         localStorage.setItem('appearance', value);
 
-        // Store in cookie for SSR...
+        // Guarda en cookie para SSR...
         setCookie('appearance', value);
 
         updateTheme(value);

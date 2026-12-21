@@ -8,7 +8,7 @@ use App\Models\ValidacionAbordaje;
 class ValidacionAbordajePolicy
 {
     /**
-     * Determine whether the user can list boarding validations.
+     * Determinar si el usuario puede listar validaciones de abordaje.
      */
     public function viewAny(Usuario $usuario): bool
     {
@@ -16,7 +16,7 @@ class ValidacionAbordajePolicy
     }
 
     /**
-     * Determine whether the user can view the given boarding validation.
+     * Determinar si el usuario puede ver la validación de abordaje indicada.
      */
     public function view(Usuario $usuario, ValidacionAbordaje $validacion): bool
     {
@@ -24,7 +24,7 @@ class ValidacionAbordajePolicy
     }
 
     /**
-     * Determine whether the user can validate tickets at boarding.
+     * Determinar si el usuario puede validar boletos en el abordaje.
      */
     public function create(Usuario $usuario): bool
     {

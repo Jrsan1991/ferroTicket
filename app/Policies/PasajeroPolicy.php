@@ -8,9 +8,9 @@ use App\Models\Usuario;
 class PasajeroPolicy
 {
     /**
-     * Determine whether the user can list passengers.
+     * Determinar si el usuario puede listar pasajeros.
      *
-     * Users without the reservas.ver permission only get the passengers of their own reservations.
+     * Los usuarios sin el permiso reservas.ver solo obtienen los pasajeros de sus propias reservas.
      */
     public function viewAny(Usuario $usuario): bool
     {
@@ -18,7 +18,7 @@ class PasajeroPolicy
     }
 
     /**
-     * Determine whether the user can view the given passenger.
+     * Determinar si el usuario puede ver el pasajero indicado.
      */
     public function view(Usuario $usuario, Pasajero $pasajero): bool
     {
@@ -26,7 +26,7 @@ class PasajeroPolicy
     }
 
     /**
-     * Determine whether the user can update the given passenger.
+     * Determinar si el usuario puede actualizar el pasajero indicado.
      */
     public function update(Usuario $usuario, Pasajero $pasajero): bool
     {
@@ -34,7 +34,7 @@ class PasajeroPolicy
     }
 
     /**
-     * Determine whether the user made the passenger's reservation.
+     * Determinar si el usuario realizó la reserva del pasajero.
      */
     protected function esTitular(Usuario $usuario, Pasajero $pasajero): bool
     {

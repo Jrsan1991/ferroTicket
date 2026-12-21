@@ -40,7 +40,7 @@ class IncidenciaOperativa extends Model
     use HasFactory;
 
     /**
-     * The model's default attribute values, matching the database defaults.
+     * Valores predeterminados de los atributos del modelo, acordes con los valores por defecto de la base de datos.
      *
      * @var array<string, mixed>
      */
@@ -50,7 +50,7 @@ class IncidenciaOperativa extends Model
     ];
 
     /**
-     * Get the trip affected by the incident.
+     * Obtiene el viaje afectado por la incidencia.
      *
      * @return BelongsTo<Viaje, $this>
      */
@@ -60,7 +60,7 @@ class IncidenciaOperativa extends Model
     }
 
     /**
-     * Get the user who reported the incident.
+     * Obtiene el usuario que reportó la incidencia.
      *
      * @return BelongsTo<Usuario, $this>
      */
@@ -70,7 +70,7 @@ class IncidenciaOperativa extends Model
     }
 
     /**
-     * Scope the query to incidents that are not resolved yet.
+     * Filtra la consulta para incluir únicamente las incidencias aún no resueltas.
      *
      * @param  Builder<IncidenciaOperativa>  $query
      */
@@ -81,7 +81,7 @@ class IncidenciaOperativa extends Model
     }
 
     /**
-     * Get the attributes that should be cast.
+     * Obtiene los atributos que deben convertirse de tipo.
      *
      * @return array<string, string>
      */

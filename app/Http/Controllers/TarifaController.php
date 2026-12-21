@@ -13,7 +13,7 @@ use Illuminate\Validation\ValidationException;
 class TarifaController extends Controller
 {
     /**
-     * Display a listing of the fares grouped by route.
+     * Muestra un listado de las tarifas agrupadas por ruta.
      */
     public function index(): JsonResponse
     {
@@ -25,7 +25,7 @@ class TarifaController extends Controller
     }
 
     /**
-     * Display the given fare.
+     * Muestra la tarifa indicada.
      */
     public function show(Tarifa $tarifa): JsonResponse
     {
@@ -35,7 +35,7 @@ class TarifaController extends Controller
     }
 
     /**
-     * Store a newly created fare.
+     * Almacena una nueva tarifa.
      */
     public function store(Request $request): JsonResponse
     {
@@ -54,7 +54,7 @@ class TarifaController extends Controller
     }
 
     /**
-     * Update the given fare.
+     * Actualiza la tarifa indicada.
      */
     public function update(Request $request, Tarifa $tarifa): JsonResponse
     {
@@ -82,7 +82,7 @@ class TarifaController extends Controller
     }
 
     /**
-     * Remove the given fare.
+     * Elimina la tarifa indicada.
      */
     public function destroy(Tarifa $tarifa): JsonResponse
     {
@@ -100,7 +100,7 @@ class TarifaController extends Controller
     }
 
     /**
-     * Get the validation rules shared by store and update.
+     * Obtiene las reglas de validación compartidas por store y update.
      *
      * @return array<string, array<int, mixed>>
      */

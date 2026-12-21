@@ -75,7 +75,7 @@ class Usuario extends Authenticatable implements MustVerifyEmail, PasskeyUser
     use HasFactory, Notifiable, PasskeyAuthenticatable, TwoFactorAuthenticatable;
 
     /**
-     * Get the role assigned to the user.
+     * Obtiene el rol asignado al usuario.
      *
      * @return BelongsTo<Rol, $this>
      */
@@ -85,7 +85,7 @@ class Usuario extends Authenticatable implements MustVerifyEmail, PasskeyUser
     }
 
     /**
-     * Get the reservations made by the user.
+     * Obtiene las reservas realizadas por el usuario.
      *
      * @return HasMany<Reserva, $this>
      */
@@ -95,7 +95,7 @@ class Usuario extends Authenticatable implements MustVerifyEmail, PasskeyUser
     }
 
     /**
-     * Get the in-app notifications sent to the user.
+     * Obtiene las notificaciones dentro de la aplicación enviadas al usuario.
      *
      * @return HasMany<Notificacion, $this>
      */
@@ -105,7 +105,7 @@ class Usuario extends Authenticatable implements MustVerifyEmail, PasskeyUser
     }
 
     /**
-     * Determine if the user's role grants the given permission.
+     * Determina si el rol del usuario concede el permiso indicado.
      */
     public function tienePermiso(string $permiso): bool
     {
@@ -113,7 +113,7 @@ class Usuario extends Authenticatable implements MustVerifyEmail, PasskeyUser
     }
 
     /**
-     * Determine if the user has an administrator role.
+     * Determina si el usuario tiene un rol de administrador.
      */
     public function esAdministrador(): bool
     {
@@ -121,10 +121,10 @@ class Usuario extends Authenticatable implements MustVerifyEmail, PasskeyUser
     }
 
     /**
-     * Get the default foreign key name for the model.
+     * Obtiene el nombre predeterminado de la clave foránea del modelo.
      *
-     * Framework tables like `passkeys` and `sessions` reference users via `user_id`,
-     * while domain models declare `id_usuario` explicitly on their relationships.
+     * Las tablas del framework como `passkeys` y `sessions` referencian a los usuarios mediante `user_id`,
+     * mientras que los modelos de dominio declaran explícitamente `id_usuario` en sus relaciones.
      */
     public function getForeignKey(): string
     {
@@ -132,7 +132,7 @@ class Usuario extends Authenticatable implements MustVerifyEmail, PasskeyUser
     }
 
     /**
-     * Get the user's full name.
+     * Obtiene el nombre completo del usuario.
      *
      * @return Attribute<string, never>
      */
@@ -142,7 +142,7 @@ class Usuario extends Authenticatable implements MustVerifyEmail, PasskeyUser
     }
 
     /**
-     * Get the attributes that should be cast.
+     * Obtiene los atributos que deben convertirse de tipo.
      *
      * @return array<string, string>
      */

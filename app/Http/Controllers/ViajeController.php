@@ -12,7 +12,7 @@ use Illuminate\Validation\ValidationException;
 class ViajeController extends Controller
 {
     /**
-     * Display a listing of the trips, soonest first.
+     * Muestra un listado de los viajes, del más próximo al más lejano.
      */
     public function index(): JsonResponse
     {
@@ -22,7 +22,7 @@ class ViajeController extends Controller
     }
 
     /**
-     * Display the given trip.
+     * Muestra el viaje indicado.
      */
     public function show(Viaje $viaje): JsonResponse
     {
@@ -32,7 +32,7 @@ class ViajeController extends Controller
     }
 
     /**
-     * Store a newly created trip.
+     * Almacena un nuevo viaje.
      */
     public function store(Request $request): JsonResponse
     {
@@ -54,7 +54,7 @@ class ViajeController extends Controller
     }
 
     /**
-     * Update the given trip.
+     * Actualiza el viaje indicado.
      */
     public function update(Request $request, Viaje $viaje): JsonResponse
     {
@@ -78,7 +78,7 @@ class ViajeController extends Controller
     }
 
     /**
-     * Remove the given trip.
+     * Elimina el viaje indicado.
      */
     public function destroy(Viaje $viaje): JsonResponse
     {
@@ -94,7 +94,7 @@ class ViajeController extends Controller
     }
 
     /**
-     * Ensure the partially updated trip still has coherent times and seats.
+     * Verifica que el viaje actualizado parcialmente siga teniendo horarios y asientos coherentes.
      *
      * @throws ValidationException
      */
@@ -116,7 +116,7 @@ class ViajeController extends Controller
     }
 
     /**
-     * The allowed trip states.
+     * Estados permitidos para un viaje.
      *
      * @return array<int, string>
      */

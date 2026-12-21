@@ -8,7 +8,7 @@ use App\Models\Usuario;
 class RolPolicy
 {
     /**
-     * Determine whether the user can list roles.
+     * Determinar si el usuario puede listar roles.
      */
     public function viewAny(Usuario $usuario): bool
     {
@@ -16,7 +16,7 @@ class RolPolicy
     }
 
     /**
-     * Determine whether the user can view the given role.
+     * Determinar si el usuario puede ver el rol indicado.
      */
     public function view(Usuario $usuario, Rol $rol): bool
     {
@@ -24,9 +24,9 @@ class RolPolicy
     }
 
     /**
-     * Determine whether the user can create roles.
+     * Determinar si el usuario puede crear roles.
      *
-     * Managing roles grants permissions, so it is reserved for administrators.
+     * La gestión de roles otorga permisos, por lo que está reservada para administradores.
      */
     public function create(Usuario $usuario): bool
     {
@@ -34,7 +34,7 @@ class RolPolicy
     }
 
     /**
-     * Determine whether the user can update the given role.
+     * Determinar si el usuario puede actualizar el rol indicado.
      */
     public function update(Usuario $usuario, Rol $rol): bool
     {
@@ -42,7 +42,7 @@ class RolPolicy
     }
 
     /**
-     * Determine whether the user can delete the given role.
+     * Determinar si el usuario puede eliminar el rol indicado.
      */
     public function delete(Usuario $usuario, Rol $rol): bool
     {

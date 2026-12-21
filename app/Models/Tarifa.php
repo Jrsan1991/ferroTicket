@@ -38,7 +38,7 @@ class Tarifa extends Model
     use HasFactory;
 
     /**
-     * The model's default attribute values, matching the database defaults.
+     * Valores predeterminados de los atributos del modelo, acordes con los valores por defecto de la base de datos.
      *
      * @var array<string, mixed>
      */
@@ -47,14 +47,14 @@ class Tarifa extends Model
     ];
 
     /**
-     * The passenger types a fare can apply to.
+     * Tipos de pasajero a los que puede aplicarse una tarifa.
      *
      * @var array<int, string>
      */
     public const TIPOS_PASAJERO = ['Adulto', 'Nino', 'Tercera edad', 'Discapacidad', 'Estudiante'];
 
     /**
-     * Get the railway route this fare applies to.
+     * Obtiene la ruta ferroviaria a la que aplica esta tarifa.
      *
      * @return BelongsTo<RutaFerroviaria, $this>
      */
@@ -64,7 +64,7 @@ class Tarifa extends Model
     }
 
     /**
-     * Get the tickets sold with this fare.
+     * Obtiene los boletos vendidos con esta tarifa.
      *
      * @return HasMany<Boleto, $this>
      */
@@ -74,7 +74,7 @@ class Tarifa extends Model
     }
 
     /**
-     * Scope the query to active fares valid on the given date.
+     * Filtra la consulta para incluir únicamente las tarifas activas vigentes en la fecha indicada.
      *
      * @param  Builder<Tarifa>  $query
      */
@@ -91,7 +91,7 @@ class Tarifa extends Model
     }
 
     /**
-     * Find the most recent fare valid for the route, passenger type and date.
+     * Busca la tarifa más reciente vigente para la ruta, el tipo de pasajero y la fecha indicados.
      */
     public static function vigentePara(int $idRuta, string $tipoPasajero, CarbonInterface $fecha): ?self
     {
@@ -104,7 +104,7 @@ class Tarifa extends Model
     }
 
     /**
-     * Get the attributes that should be cast.
+     * Obtiene los atributos que deben convertirse de tipo.
      *
      * @return array<string, string>
      */

@@ -8,9 +8,9 @@ use App\Models\Usuario;
 class TarifaPolicy
 {
     /**
-     * Determine whether the user can list fares.
+     * Determinar si el usuario puede listar tarifas.
      *
-     * Fares are visible to every authenticated user, tourists included.
+     * Las tarifas son visibles para todo usuario autenticado, incluidos los turistas.
      */
     public function viewAny(Usuario $usuario): bool
     {
@@ -18,7 +18,7 @@ class TarifaPolicy
     }
 
     /**
-     * Determine whether the user can view the given fare.
+     * Determinar si el usuario puede ver la tarifa indicada.
      */
     public function view(Usuario $usuario, Tarifa $tarifa): bool
     {
@@ -26,7 +26,7 @@ class TarifaPolicy
     }
 
     /**
-     * Determine whether the user can create fares.
+     * Determinar si el usuario puede crear tarifas.
      */
     public function create(Usuario $usuario): bool
     {
@@ -34,7 +34,7 @@ class TarifaPolicy
     }
 
     /**
-     * Determine whether the user can update the given fare.
+     * Determinar si el usuario puede actualizar la tarifa indicada.
      */
     public function update(Usuario $usuario, Tarifa $tarifa): bool
     {
@@ -42,7 +42,7 @@ class TarifaPolicy
     }
 
     /**
-     * Determine whether the user can delete the given fare.
+     * Determinar si el usuario puede eliminar la tarifa indicada.
      */
     public function delete(Usuario $usuario, Tarifa $tarifa): bool
     {

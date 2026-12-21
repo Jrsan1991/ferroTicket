@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\Gate;
 class AtractivoTuristicoController extends Controller
 {
     /**
-     * Display a listing of the tourist attractions.
+     * Muestra un listado de los atractivos turísticos.
      */
     public function index(): JsonResponse
     {
@@ -20,7 +20,7 @@ class AtractivoTuristicoController extends Controller
     }
 
     /**
-     * Display the given tourist attraction.
+     * Muestra el atractivo turístico indicado.
      */
     public function show(AtractivoTuristico $atractivo): JsonResponse
     {
@@ -30,7 +30,7 @@ class AtractivoTuristicoController extends Controller
     }
 
     /**
-     * Store a newly created tourist attraction.
+     * Almacena un nuevo atractivo turístico.
      */
     public function store(Request $request): JsonResponse
     {
@@ -46,9 +46,9 @@ class AtractivoTuristicoController extends Controller
     }
 
     /**
-     * Update the given tourist attraction.
+     * Actualiza el atractivo turístico indicado.
      *
-     * Granting or revoking the official accreditation also requires the atractivos.acreditar permission.
+     * Otorgar o revocar la acreditación oficial también requiere el permiso atractivos.acreditar.
      */
     public function update(Request $request, AtractivoTuristico $atractivo): JsonResponse
     {
@@ -68,7 +68,7 @@ class AtractivoTuristicoController extends Controller
     }
 
     /**
-     * Remove the given tourist attraction.
+     * Elimina el atractivo turístico indicado.
      */
     public function destroy(AtractivoTuristico $atractivo): JsonResponse
     {
@@ -80,7 +80,7 @@ class AtractivoTuristicoController extends Controller
     }
 
     /**
-     * Get the validation rules shared by store and update.
+     * Obtiene las reglas de validación compartidas por store y update.
      *
      * @return array<string, array<int, mixed>>
      */

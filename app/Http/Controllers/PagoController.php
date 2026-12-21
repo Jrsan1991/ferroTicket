@@ -15,9 +15,9 @@ use Illuminate\Validation\ValidationException;
 class PagoController extends Controller
 {
     /**
-     * Display a listing of the payments, newest first.
+     * Muestra un listado de los pagos, del más reciente al más antiguo.
      *
-     * Users without the pagos.ver permission only get the payments of their own reservations.
+     * Los usuarios sin el permiso pagos.ver solo obtienen los pagos de sus propias reservas.
      */
     public function index(Request $request): JsonResponse
     {
@@ -35,7 +35,7 @@ class PagoController extends Controller
     }
 
     /**
-     * Display the given payment.
+     * Muestra el pago indicado.
      */
     public function show(Pago $pago): JsonResponse
     {
@@ -45,9 +45,9 @@ class PagoController extends Controller
     }
 
     /**
-     * Register a payment for a pending reservation.
+     * Registra un pago para una reserva pendiente.
      *
-     * An approved payment that covers the outstanding balance confirms the reservation.
+     * Un pago aprobado que cubra el saldo pendiente confirma la reserva.
      */
     public function store(Request $request): JsonResponse
     {
@@ -85,7 +85,7 @@ class PagoController extends Controller
     }
 
     /**
-     * Approve or reject a pending payment.
+     * Aprueba o rechaza un pago pendiente.
      */
     public function update(Request $request, Pago $pago): JsonResponse
     {
@@ -117,7 +117,7 @@ class PagoController extends Controller
     }
 
     /**
-     * Ensure the reservation still accepts a payment of the given amount.
+     * Verifica que la reserva aún acepte un pago por el monto indicado.
      *
      * @throws ValidationException
      */

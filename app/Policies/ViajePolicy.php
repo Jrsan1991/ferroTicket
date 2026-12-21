@@ -8,9 +8,9 @@ use App\Models\Viaje;
 class ViajePolicy
 {
     /**
-     * Determine whether the user can list trips.
+     * Determinar si el usuario puede listar viajes.
      *
-     * The trip schedule is visible to every authenticated user, tourists included.
+     * La programación de viajes es visible para todo usuario autenticado, incluidos los turistas.
      */
     public function viewAny(Usuario $usuario): bool
     {
@@ -18,7 +18,7 @@ class ViajePolicy
     }
 
     /**
-     * Determine whether the user can view the given trip.
+     * Determinar si el usuario puede ver el viaje indicado.
      */
     public function view(Usuario $usuario, Viaje $viaje): bool
     {
@@ -26,7 +26,7 @@ class ViajePolicy
     }
 
     /**
-     * Determine whether the user can create trips.
+     * Determinar si el usuario puede crear viajes.
      */
     public function create(Usuario $usuario): bool
     {
@@ -34,7 +34,7 @@ class ViajePolicy
     }
 
     /**
-     * Determine whether the user can update the given trip.
+     * Determinar si el usuario puede actualizar el viaje indicado.
      */
     public function update(Usuario $usuario, Viaje $viaje): bool
     {
@@ -42,7 +42,7 @@ class ViajePolicy
     }
 
     /**
-     * Determine whether the user can delete the given trip.
+     * Determinar si el usuario puede eliminar el viaje indicado.
      */
     public function delete(Usuario $usuario, Viaje $viaje): bool
     {

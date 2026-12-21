@@ -34,7 +34,7 @@ class ValidacionAbordaje extends Model
     use HasFactory;
 
     /**
-     * Get the validated ticket.
+     * Obtiene el boleto validado.
      *
      * @return BelongsTo<Boleto, $this>
      */
@@ -44,7 +44,7 @@ class ValidacionAbordaje extends Model
     }
 
     /**
-     * Get the control staff member who performed the validation.
+     * Obtiene el miembro del personal de control que realizó la validación.
      *
      * @return BelongsTo<Usuario, $this>
      */
@@ -54,7 +54,7 @@ class ValidacionAbordaje extends Model
     }
 
     /**
-     * Get the attributes that should be cast.
+     * Obtiene los atributos que deben convertirse de tipo.
      *
      * @return array<string, string>
      */

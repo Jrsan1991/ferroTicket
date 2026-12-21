@@ -8,9 +8,9 @@ use App\Models\Usuario;
 class PagoPolicy
 {
     /**
-     * Determine whether the user can list payments.
+     * Determinar si el usuario puede listar pagos.
      *
-     * Users without the pagos.ver permission only get the payments of their own reservations.
+     * Los usuarios sin el permiso pagos.ver solo obtienen los pagos de sus propias reservas.
      */
     public function viewAny(Usuario $usuario): bool
     {
@@ -18,7 +18,7 @@ class PagoPolicy
     }
 
     /**
-     * Determine whether the user can view the given payment.
+     * Determinar si el usuario puede ver el pago indicado.
      */
     public function view(Usuario $usuario, Pago $pago): bool
     {
@@ -26,7 +26,7 @@ class PagoPolicy
     }
 
     /**
-     * Determine whether the user can register payments.
+     * Determinar si el usuario puede registrar pagos.
      */
     public function create(Usuario $usuario): bool
     {
@@ -34,7 +34,7 @@ class PagoPolicy
     }
 
     /**
-     * Determine whether the user can approve or reject the given payment.
+     * Determinar si el usuario puede aprobar o rechazar el pago indicado.
      */
     public function update(Usuario $usuario, Pago $pago): bool
     {

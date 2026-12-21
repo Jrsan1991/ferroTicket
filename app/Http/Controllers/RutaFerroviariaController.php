@@ -11,7 +11,7 @@ use Illuminate\Validation\Rule;
 class RutaFerroviariaController extends Controller
 {
     /**
-     * Display a listing of the railway routes.
+     * Muestra un listado de las rutas ferroviarias.
      */
     public function index(): JsonResponse
     {
@@ -21,7 +21,7 @@ class RutaFerroviariaController extends Controller
     }
 
     /**
-     * Display the given railway route with its tourist attractions.
+     * Muestra la ruta ferroviaria indicada junto con sus atractivos turísticos.
      */
     public function show(RutaFerroviaria $ruta): JsonResponse
     {
@@ -31,7 +31,7 @@ class RutaFerroviariaController extends Controller
     }
 
     /**
-     * Store a newly created railway route.
+     * Almacena una nueva ruta ferroviaria.
      */
     public function store(Request $request): JsonResponse
     {
@@ -46,7 +46,7 @@ class RutaFerroviariaController extends Controller
     }
 
     /**
-     * Update the given railway route.
+     * Actualiza la ruta ferroviaria indicada.
      */
     public function update(Request $request, RutaFerroviaria $ruta): JsonResponse
     {
@@ -63,7 +63,7 @@ class RutaFerroviariaController extends Controller
     }
 
     /**
-     * Remove the given railway route.
+     * Elimina la ruta ferroviaria indicada.
      */
     public function destroy(RutaFerroviaria $ruta): JsonResponse
     {
@@ -87,7 +87,7 @@ class RutaFerroviariaController extends Controller
     }
 
     /**
-     * Get the validation rules shared by store and update.
+     * Obtiene las reglas de validación compartidas por store y update.
      *
      * @return array<string, array<int, mixed>>
      */

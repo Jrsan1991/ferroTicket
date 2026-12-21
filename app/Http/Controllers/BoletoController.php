@@ -12,9 +12,9 @@ use Illuminate\Validation\Rule;
 class BoletoController extends Controller
 {
     /**
-     * Display a listing of the tickets, newest first.
+     * Muestra un listado de los boletos, del más reciente al más antiguo.
      *
-     * Users without the boletos.ver permission only get the tickets of their own reservations.
+     * Los usuarios sin el permiso boletos.ver solo obtienen los boletos de sus propias reservas.
      */
     public function index(Request $request): JsonResponse
     {
@@ -32,7 +32,7 @@ class BoletoController extends Controller
     }
 
     /**
-     * Display the given ticket.
+     * Muestra el boleto indicado.
      */
     public function show(Boleto $boleto): JsonResponse
     {
@@ -42,9 +42,9 @@ class BoletoController extends Controller
     }
 
     /**
-     * Update the given ticket.
+     * Actualiza el boleto indicado.
      *
-     * Tickets are issued through reservations and payments; the only manual change is voiding one.
+     * Los boletos se emiten mediante reservas y pagos; el único cambio manual permitido es anularlo.
      */
     public function update(Request $request, Boleto $boleto): JsonResponse
     {

@@ -8,9 +8,9 @@ use App\Models\Usuario;
 class BoletoPolicy
 {
     /**
-     * Determine whether the user can list tickets.
+     * Determinar si el usuario puede listar boletos.
      *
-     * Users without the boletos.ver permission only get the tickets of their own reservations.
+     * Los usuarios sin el permiso boletos.ver solo obtienen los boletos de sus propias reservas.
      */
     public function viewAny(Usuario $usuario): bool
     {
@@ -18,7 +18,7 @@ class BoletoPolicy
     }
 
     /**
-     * Determine whether the user can view the given ticket.
+     * Determinar si el usuario puede ver el boleto indicado.
      */
     public function view(Usuario $usuario, Boleto $boleto): bool
     {
@@ -26,7 +26,7 @@ class BoletoPolicy
     }
 
     /**
-     * Determine whether the user can void the given ticket.
+     * Determinar si el usuario puede anular el boleto indicado.
      */
     public function anular(Usuario $usuario, Boleto $boleto): bool
     {

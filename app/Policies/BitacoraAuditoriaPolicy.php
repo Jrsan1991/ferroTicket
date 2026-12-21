@@ -8,7 +8,7 @@ use App\Models\Usuario;
 class BitacoraAuditoriaPolicy
 {
     /**
-     * Determine whether the user can list audit log entries.
+     * Determinar si el usuario puede listar los registros de la bitácora de auditoría.
      */
     public function viewAny(Usuario $usuario): bool
     {
@@ -16,7 +16,7 @@ class BitacoraAuditoriaPolicy
     }
 
     /**
-     * Determine whether the user can view the given audit log entry.
+     * Determinar si el usuario puede ver el registro de la bitácora de auditoría indicado.
      */
     public function view(Usuario $usuario, BitacoraAuditoria $registro): bool
     {

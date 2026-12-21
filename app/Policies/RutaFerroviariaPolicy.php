@@ -8,9 +8,9 @@ use App\Models\Usuario;
 class RutaFerroviariaPolicy
 {
     /**
-     * Determine whether the user can list railway routes.
+     * Determinar si el usuario puede listar rutas ferroviarias.
      *
-     * The route catalogue is visible to every authenticated user, tourists included.
+     * El catálogo de rutas es visible para todo usuario autenticado, incluidos los turistas.
      */
     public function viewAny(Usuario $usuario): bool
     {
@@ -18,7 +18,7 @@ class RutaFerroviariaPolicy
     }
 
     /**
-     * Determine whether the user can view the given railway route.
+     * Determinar si el usuario puede ver la ruta ferroviaria indicada.
      */
     public function view(Usuario $usuario, RutaFerroviaria $ruta): bool
     {
@@ -26,7 +26,7 @@ class RutaFerroviariaPolicy
     }
 
     /**
-     * Determine whether the user can create railway routes.
+     * Determinar si el usuario puede crear rutas ferroviarias.
      */
     public function create(Usuario $usuario): bool
     {
@@ -34,7 +34,7 @@ class RutaFerroviariaPolicy
     }
 
     /**
-     * Determine whether the user can update the given railway route.
+     * Determinar si el usuario puede actualizar la ruta ferroviaria indicada.
      */
     public function update(Usuario $usuario, RutaFerroviaria $ruta): bool
     {
@@ -42,7 +42,7 @@ class RutaFerroviariaPolicy
     }
 
     /**
-     * Determine whether the user can delete the given railway route.
+     * Determinar si el usuario puede eliminar la ruta ferroviaria indicada.
      */
     public function delete(Usuario $usuario, RutaFerroviaria $ruta): bool
     {

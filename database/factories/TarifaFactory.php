@@ -12,7 +12,7 @@ use Illuminate\Database\Eloquent\Factories\Factory;
 class TarifaFactory extends Factory
 {
     /**
-     * Define the model's default state.
+     * Define el estado predeterminado del modelo.
      *
      * @return array<string, mixed>
      */
@@ -29,7 +29,7 @@ class TarifaFactory extends Factory
     }
 
     /**
-     * Indicate that the fare applies to the given passenger type.
+     * Indica que la tarifa aplica al tipo de pasajero indicado.
      */
     public function paraTipo(string $tipoPasajero): static
     {
@@ -39,7 +39,7 @@ class TarifaFactory extends Factory
     }
 
     /**
-     * Indicate that the fare is inactive.
+     * Indica que la tarifa está inactiva.
      */
     public function inactiva(): static
     {
@@ -49,7 +49,7 @@ class TarifaFactory extends Factory
     }
 
     /**
-     * Indicate that the fare validity has already ended.
+     * Indica que la vigencia de la tarifa ya ha finalizado.
      */
     public function vencida(): static
     {

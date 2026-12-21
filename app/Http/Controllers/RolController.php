@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\Gate;
 class RolController extends Controller
 {
     /**
-     * Display a listing of the roles.
+     * Muestra un listado de los roles.
      */
     public function index(): JsonResponse
     {
@@ -20,7 +20,7 @@ class RolController extends Controller
     }
 
     /**
-     * Store a newly created role.
+     * Almacena un nuevo rol.
      */
     public function store(Request $request): JsonResponse
     {
@@ -38,7 +38,7 @@ class RolController extends Controller
     }
 
     /**
-     * Update the given role.
+     * Actualiza el rol indicado.
      */
     public function update(Request $request, Rol $rol): JsonResponse
     {
@@ -58,7 +58,7 @@ class RolController extends Controller
     }
 
     /**
-     * Remove the given role.
+     * Elimina el rol indicado.
      */
     public function destroy(Rol $rol): JsonResponse
     {

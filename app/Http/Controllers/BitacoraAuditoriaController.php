@@ -10,9 +10,9 @@ use Illuminate\Support\Facades\Gate;
 class BitacoraAuditoriaController extends Controller
 {
     /**
-     * Display a paginated listing of the audit log, newest first.
+     * Muestra un listado paginado de la bitácora de auditoría, del más reciente al más antiguo.
      *
-     * The log is read-only and may be filtered by entity and by user.
+     * La bitácora es de solo lectura y puede filtrarse por entidad y por usuario.
      */
     public function index(Request $request): JsonResponse
     {
@@ -33,7 +33,7 @@ class BitacoraAuditoriaController extends Controller
     }
 
     /**
-     * Display the given audit log entry.
+     * Muestra el registro indicado de la bitácora de auditoría.
      */
     public function show(BitacoraAuditoria $registro): JsonResponse
     {

@@ -12,7 +12,7 @@ use Illuminate\Validation\Rule;
 class NotificacionController extends Controller
 {
     /**
-     * Display the authenticated user's notifications, newest first.
+     * Muestra las notificaciones del usuario autenticado, de la más reciente a la más antigua.
      */
     public function index(Request $request): JsonResponse
     {
@@ -22,7 +22,7 @@ class NotificacionController extends Controller
     }
 
     /**
-     * Display the given notification.
+     * Muestra la notificación indicada.
      */
     public function show(Notificacion $notificacion): JsonResponse
     {
@@ -32,7 +32,7 @@ class NotificacionController extends Controller
     }
 
     /**
-     * Send a notification to a user.
+     * Envía una notificación a un usuario.
      */
     public function store(Request $request): JsonResponse
     {
@@ -58,7 +58,7 @@ class NotificacionController extends Controller
     }
 
     /**
-     * Mark the given notification as read.
+     * Marca la notificación indicada como leída.
      */
     public function update(Notificacion $notificacion): JsonResponse
     {
@@ -70,7 +70,7 @@ class NotificacionController extends Controller
     }
 
     /**
-     * Remove the given notification.
+     * Elimina la notificación indicada.
      */
     public function destroy(Notificacion $notificacion): JsonResponse
     {

@@ -8,9 +8,9 @@ use App\Models\Usuario;
 class ReservaPolicy
 {
     /**
-     * Determine whether the user can list reservations.
+     * Determinar si el usuario puede listar reservas.
      *
-     * Users without the reservas.ver permission only get their own reservations.
+     * Los usuarios sin el permiso reservas.ver solo obtienen sus propias reservas.
      */
     public function viewAny(Usuario $usuario): bool
     {
@@ -18,7 +18,7 @@ class ReservaPolicy
     }
 
     /**
-     * Determine whether the user can view the given reservation.
+     * Determinar si el usuario puede ver la reserva indicada.
      */
     public function view(Usuario $usuario, Reserva $reserva): bool
     {
@@ -26,7 +26,7 @@ class ReservaPolicy
     }
 
     /**
-     * Determine whether the user can make reservations.
+     * Determinar si el usuario puede realizar reservas.
      */
     public function create(Usuario $usuario): bool
     {
@@ -34,7 +34,7 @@ class ReservaPolicy
     }
 
     /**
-     * Determine whether the user can update (cancel) the given reservation.
+     * Determinar si el usuario puede actualizar (cancelar) la reserva indicada.
      */
     public function update(Usuario $usuario, Reserva $reserva): bool
     {
@@ -42,7 +42,7 @@ class ReservaPolicy
     }
 
     /**
-     * Determine whether the user made the reservation.
+     * Determinar si el usuario realizó la reserva.
      */
     protected function esTitular(Usuario $usuario, Reserva $reserva): bool
     {

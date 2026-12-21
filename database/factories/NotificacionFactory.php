@@ -12,7 +12,7 @@ use Illuminate\Database\Eloquent\Factories\Factory;
 class NotificacionFactory extends Factory
 {
     /**
-     * Define the model's default state.
+     * Define el estado predeterminado del modelo.
      *
      * @return array<string, mixed>
      */
@@ -30,7 +30,7 @@ class NotificacionFactory extends Factory
     }
 
     /**
-     * Indicate that the notification has been read.
+     * Indica que la notificación ha sido leída.
      */
     public function leida(): static
     {

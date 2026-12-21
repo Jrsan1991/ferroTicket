@@ -38,7 +38,7 @@ class BitacoraAuditoria extends Model
     use HasFactory;
 
     /**
-     * Get the user who performed the audited action.
+     * Obtiene el usuario que realizó la acción auditada.
      *
      * @return BelongsTo<Usuario, $this>
      */
@@ -48,7 +48,7 @@ class BitacoraAuditoria extends Model
     }
 
     /**
-     * Record an action performed on the given model by the current user.
+     * Registra una acción realizada sobre el modelo indicado por el usuario actual.
      *
      * @param  array<string, mixed>|null  $valoresAnteriores
      * @param  array<string, mixed>|null  $valoresNuevos
@@ -68,7 +68,7 @@ class BitacoraAuditoria extends Model
     }
 
     /**
-     * Get the attributes that should be cast.
+     * Obtiene los atributos que deben convertirse de tipo.
      *
      * @return array<string, string>
      */

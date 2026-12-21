@@ -12,7 +12,7 @@ use Illuminate\Database\Eloquent\Factories\Factory;
 class ViajeFactory extends Factory
 {
     /**
-     * Define the model's default state.
+     * Define el estado predeterminado del modelo.
      *
      * @return array<string, mixed>
      */
@@ -33,7 +33,7 @@ class ViajeFactory extends Factory
     }
 
     /**
-     * Indicate that the trip has been cancelled.
+     * Indica que el viaje ha sido cancelado.
      */
     public function cancelado(): static
     {

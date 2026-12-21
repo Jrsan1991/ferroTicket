@@ -8,7 +8,7 @@ use App\Models\Usuario;
 class UsuarioPolicy
 {
     /**
-     * Determine whether the user can list users.
+     * Determinar si el usuario puede listar usuarios.
      */
     public function viewAny(Usuario $usuario): bool
     {
@@ -16,7 +16,7 @@ class UsuarioPolicy
     }
 
     /**
-     * Determine whether the user can view the given user.
+     * Determinar si el usuario puede ver el usuario indicado.
      */
     public function view(Usuario $usuario, Usuario $objetivo): bool
     {
@@ -24,7 +24,7 @@ class UsuarioPolicy
     }
 
     /**
-     * Determine whether the user can create users.
+     * Determinar si el usuario puede crear usuarios.
      */
     public function create(Usuario $usuario): bool
     {
@@ -32,9 +32,9 @@ class UsuarioPolicy
     }
 
     /**
-     * Determine whether the user can update the given user.
+     * Determinar si el usuario puede actualizar el usuario indicado.
      *
-     * Only an administrator may modify another administrator.
+     * Solo un administrador puede modificar a otro administrador.
      */
     public function update(Usuario $usuario, Usuario $objetivo): bool
     {
@@ -42,9 +42,9 @@ class UsuarioPolicy
     }
 
     /**
-     * Determine whether the user can delete the given user.
+     * Determinar si el usuario puede eliminar el usuario indicado.
      *
-     * Only an administrator may delete another administrator.
+     * Solo un administrador puede eliminar a otro administrador.
      */
     public function delete(Usuario $usuario, Usuario $objetivo): bool
     {
@@ -52,9 +52,9 @@ class UsuarioPolicy
     }
 
     /**
-     * Determine whether the user can assign the given role to a user.
+     * Determinar si el usuario puede asignar el rol indicado a un usuario.
      *
-     * Only an administrator may grant the administrator role.
+     * Solo un administrador puede otorgar el rol de administrador.
      */
     public function asignarRol(Usuario $usuario, Rol $rol): bool
     {
@@ -62,7 +62,7 @@ class UsuarioPolicy
     }
 
     /**
-     * Determine whether the user outranks or matches the target user.
+     * Determinar si el usuario tiene igual o mayor jerarquía que el usuario objetivo.
      */
     protected function puedeGestionar(Usuario $usuario, Usuario $objetivo): bool
     {

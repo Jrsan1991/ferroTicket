@@ -37,7 +37,7 @@ class RutaFerroviaria extends Model
     use HasFactory;
 
     /**
-     * Get the trips scheduled on this railway route.
+     * Obtiene los viajes programados en esta ruta ferroviaria.
      *
      * @return HasMany<Viaje, $this>
      */
@@ -47,7 +47,7 @@ class RutaFerroviaria extends Model
     }
 
     /**
-     * Get the tourist attractions along this railway route.
+     * Obtiene los atractivos turísticos a lo largo de esta ruta ferroviaria.
      *
      * @return HasMany<AtractivoTuristico, $this>
      */
@@ -57,7 +57,7 @@ class RutaFerroviaria extends Model
     }
 
     /**
-     * Get the fares defined for this railway route.
+     * Obtiene las tarifas definidas para esta ruta ferroviaria.
      *
      * @return HasMany<Tarifa, $this>
      */
@@ -67,7 +67,7 @@ class RutaFerroviaria extends Model
     }
 
     /**
-     * Scope the query to active routes.
+     * Filtra la consulta para incluir únicamente las rutas activas.
      *
      * @param  Builder<RutaFerroviaria>  $query
      */
@@ -78,7 +78,7 @@ class RutaFerroviaria extends Model
     }
 
     /**
-     * Mark the route as inactive.
+     * Marca la ruta como inactiva.
      */
     public function desactivarRuta(): bool
     {
@@ -86,7 +86,7 @@ class RutaFerroviaria extends Model
     }
 
     /**
-     * Get the attributes that should be cast.
+     * Obtiene los atributos que deben convertirse de tipo.
      *
      * @return array<string, string>
      */

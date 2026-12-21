@@ -13,7 +13,7 @@ use Illuminate\Database\Eloquent\Factories\Factory;
 class IncidenciaOperativaFactory extends Factory
 {
     /**
-     * Define the model's default state.
+     * Define el estado predeterminado del modelo.
      *
      * @return array<string, mixed>
      */
@@ -32,7 +32,7 @@ class IncidenciaOperativaFactory extends Factory
     }
 
     /**
-     * Indicate that the incident has been resolved.
+     * Indica que la incidencia ha sido resuelta.
      */
     public function resuelta(): static
     {

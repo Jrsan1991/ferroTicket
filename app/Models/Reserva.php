@@ -41,12 +41,12 @@ class Reserva extends Model
     use HasFactory;
 
     /**
-     * Minutes a pending reservation holds its seats before expiring.
+     * Minutos durante los cuales una reserva pendiente retiene sus asientos antes de expirar.
      */
     public const MINUTOS_EXPIRACION = 30;
 
     /**
-     * Get the user who made the reservation.
+     * Obtiene el usuario que realizó la reserva.
      *
      * @return BelongsTo<Usuario, $this>
      */
@@ -56,7 +56,7 @@ class Reserva extends Model
     }
 
     /**
-     * Get the reserved trip.
+     * Obtiene el viaje reservado.
      *
      * @return BelongsTo<Viaje, $this>
      */
@@ -66,7 +66,7 @@ class Reserva extends Model
     }
 
     /**
-     * Get the passengers travelling on this reservation.
+     * Obtiene los pasajeros que viajan con esta reserva.
      *
      * @return HasMany<Pasajero, $this>
      */
@@ -76,7 +76,7 @@ class Reserva extends Model
     }
 
     /**
-     * Get the tickets of this reservation.
+     * Obtiene los boletos de esta reserva.
      *
      * @return HasMany<Boleto, $this>
      */
@@ -86,7 +86,7 @@ class Reserva extends Model
     }
 
     /**
-     * Get the payments registered for this reservation.
+     * Obtiene los pagos registrados para esta reserva.
      *
      * @return HasMany<Pago, $this>
      */
@@ -96,7 +96,7 @@ class Reserva extends Model
     }
 
     /**
-     * Generate a new unique reservation code.
+     * Genera un nuevo código único de reserva.
      */
     public static function generarCodigo(): string
     {
@@ -108,7 +108,7 @@ class Reserva extends Model
     }
 
     /**
-     * Determine if the reservation is still awaiting payment.
+     * Determina si la reserva todavía está pendiente de pago.
      */
     public function estaPendiente(): bool
     {
@@ -116,7 +116,7 @@ class Reserva extends Model
     }
 
     /**
-     * Determine if the pending reservation has passed its expiration time.
+     * Determina si la reserva pendiente ya superó su tiempo de expiración.
      */
     public function haExpirado(): bool
     {
@@ -124,7 +124,7 @@ class Reserva extends Model
     }
 
     /**
-     * Get the total amount already paid through approved payments.
+     * Obtiene el monto total ya pagado mediante pagos aprobados.
      */
     public function montoPagado(): float
     {
@@ -132,7 +132,7 @@ class Reserva extends Model
     }
 
     /**
-     * Get the amount still owed on the reservation.
+     * Obtiene el monto pendiente por pagar de la reserva.
      */
     public function saldoPendiente(): float
     {
@@ -140,7 +140,7 @@ class Reserva extends Model
     }
 
     /**
-     * Confirm the reservation, issue its tickets and notify the user.
+     * Confirma la reserva, emite sus boletos y notifica al usuario.
      */
     public function confirmar(): void
     {
@@ -162,7 +162,7 @@ class Reserva extends Model
     }
 
     /**
-     * Cancel the reservation, void its unused tickets and release their seats.
+     * Cancela la reserva, anula sus boletos sin usar y libera sus asientos.
      */
     public function cancelar(): void
     {
@@ -180,7 +180,7 @@ class Reserva extends Model
     }
 
     /**
-     * Get the attributes that should be cast.
+     * Obtiene los atributos que deben convertirse de tipo.
      *
      * @return array<string, string>
      */

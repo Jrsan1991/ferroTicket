@@ -12,7 +12,7 @@ class ResetUserPassword implements ResetsUserPasswords
     use PasswordValidationRules;
 
     /**
-     * Validate and reset the user's forgotten password.
+     * Valida y restablece la contraseña olvidada del usuario.
      *
      * @param  array<string, string>  $input
      */

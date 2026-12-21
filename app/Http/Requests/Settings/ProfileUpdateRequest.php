@@ -12,7 +12,7 @@ class ProfileUpdateRequest extends FormRequest
     use ProfileValidationRules;
 
     /**
-     * Prepare the data for validation.
+     * Prepara los datos para la validación.
      */
     protected function prepareForValidation(): void
     {
@@ -22,7 +22,7 @@ class ProfileUpdateRequest extends FormRequest
     }
 
     /**
-     * Get the validation rules that apply to the request.
+     * Obtiene las reglas de validación que aplican a la solicitud.
      *
      * @return array<string, ValidationRule|array<mixed>|string>
      */

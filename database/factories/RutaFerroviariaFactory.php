@@ -11,7 +11,7 @@ use Illuminate\Database\Eloquent\Factories\Factory;
 class RutaFerroviariaFactory extends Factory
 {
     /**
-     * Define the model's default state.
+     * Define el estado predeterminado del modelo.
      *
      * @return array<string, mixed>
      */
@@ -32,7 +32,7 @@ class RutaFerroviariaFactory extends Factory
     }
 
     /**
-     * Indicate that the route is inactive.
+     * Indica que la ruta está inactiva.
      */
     public function inactiva(): static
     {

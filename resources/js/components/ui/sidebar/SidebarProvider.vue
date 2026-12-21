@@ -30,7 +30,7 @@ const open = useVModel(props, "open", emits, {
 function setOpen(value: boolean) {
   open.value = value // emits('update:open', value)
 
-  // This sets the cookie to keep the sidebar state.
+  // Establece la cookie para conservar el estado de la barra lateral.
   document.cookie = `${SIDEBAR_COOKIE_NAME}=${open.value}; path=/; max-age=${SIDEBAR_COOKIE_MAX_AGE}`
 }
 
@@ -38,7 +38,7 @@ function setOpenMobile(value: boolean) {
   openMobile.value = value
 }
 
-// Helper to toggle the sidebar.
+// Función auxiliar para alternar la barra lateral.
 function toggleSidebar() {
   return isMobile.value ? setOpenMobile(!openMobile.value) : setOpen(!open.value)
 }
@@ -50,8 +50,8 @@ useEventListener("keydown", (event: KeyboardEvent) => {
   }
 })
 
-// We add a state so that we can do data-state="expanded" or "collapsed".
-// This makes it easier to style the sidebar with Tailwind classes.
+// Agregamos un estado para poder usar data-state="expanded" o "collapsed".
+// Esto facilita estilizar la barra lateral con clases de Tailwind.
 const state = computed(() => open.value ? "expanded" : "collapsed")
 
 provideSidebarContext({

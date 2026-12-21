@@ -38,7 +38,7 @@ class Pago extends Model
     use HasFactory;
 
     /**
-     * Get the reservation being paid.
+     * Obtiene la reserva que se está pagando.
      *
      * @return BelongsTo<Reserva, $this>
      */
@@ -48,7 +48,7 @@ class Pago extends Model
     }
 
     /**
-     * Get the staff member who registered the payment.
+     * Obtiene el miembro del personal que registró el pago.
      *
      * @return BelongsTo<Usuario, $this>
      */
@@ -58,7 +58,7 @@ class Pago extends Model
     }
 
     /**
-     * Determine if the payment is still awaiting a decision.
+     * Determina si el pago todavía está pendiente de resolución.
      */
     public function estaPendiente(): bool
     {
@@ -66,7 +66,7 @@ class Pago extends Model
     }
 
     /**
-     * Approve the payment and confirm the reservation once it is fully paid.
+     * Aprueba el pago y confirma la reserva una vez que esté pagada en su totalidad.
      */
     public function aprobar(): void
     {
@@ -82,7 +82,7 @@ class Pago extends Model
     }
 
     /**
-     * Reject the payment.
+     * Rechaza el pago.
      */
     public function rechazar(): bool
     {
@@ -90,7 +90,7 @@ class Pago extends Model
     }
 
     /**
-     * Get the attributes that should be cast.
+     * Obtiene los atributos que deben convertirse de tipo.
      *
      * @return array<string, string>
      */
@@ -99,6 +99,9 @@ class Pago extends Model
         return [
             'monto' => 'decimal:2',
             'fecha_pago' => 'datetime',
+            'id_reserva' => 'integer',
+            'id_usuario' => 'integer',
+            'estado_pago' => 'string',
         ];
     }
 }

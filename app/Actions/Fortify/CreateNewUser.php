@@ -14,9 +14,9 @@ class CreateNewUser implements CreatesNewUsers
     use PasswordValidationRules, ProfileValidationRules;
 
     /**
-     * Validate and create a newly registered user.
+     * Valida y crea un usuario recién registrado.
      *
-     * Self-registered users receive the default "Turista" role.
+     * Los usuarios autorregistrados reciben el rol predeterminado "Turista".
      *
      * @param  array<string, string>  $input
      */

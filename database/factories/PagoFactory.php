@@ -13,7 +13,7 @@ use Illuminate\Database\Eloquent\Factories\Factory;
 class PagoFactory extends Factory
 {
     /**
-     * Define the model's default state.
+     * Define el estado predeterminado del modelo.
      *
      * @return array<string, mixed>
      */
@@ -31,7 +31,7 @@ class PagoFactory extends Factory
     }
 
     /**
-     * Indicate that the payment is awaiting approval.
+     * Indica que el pago está pendiente de aprobación.
      */
     public function pendiente(): static
     {

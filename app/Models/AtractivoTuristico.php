@@ -37,7 +37,7 @@ class AtractivoTuristico extends Model
     use HasFactory;
 
     /**
-     * The model's default attribute values, matching the database defaults.
+     * Valores predeterminados de los atributos del modelo, acordes con los valores por defecto de la base de datos.
      *
      * @var array<string, mixed>
      */
@@ -46,7 +46,7 @@ class AtractivoTuristico extends Model
     ];
 
     /**
-     * Get the railway route this tourist attraction belongs to.
+     * Obtiene la ruta ferroviaria a la que pertenece este atractivo turístico.
      *
      * @return BelongsTo<RutaFerroviaria, $this>
      */
@@ -56,7 +56,7 @@ class AtractivoTuristico extends Model
     }
 
     /**
-     * Get the user responsible for the venture, if any.
+     * Obtiene el usuario responsable del emprendimiento, si existe.
      *
      * @return BelongsTo<Usuario, $this>
      */
@@ -66,7 +66,7 @@ class AtractivoTuristico extends Model
     }
 
     /**
-     * Scope the query to officially accredited attractions.
+     * Filtra la consulta para incluir únicamente los atractivos acreditados oficialmente.
      *
      * @param  Builder<AtractivoTuristico>  $query
      */
@@ -77,7 +77,7 @@ class AtractivoTuristico extends Model
     }
 
     /**
-     * Get the attributes that should be cast.
+     * Obtiene los atributos que deben convertirse de tipo.
      *
      * @return array<string, string>
      */

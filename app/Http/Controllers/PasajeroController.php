@@ -12,9 +12,9 @@ use Illuminate\Validation\Rule;
 class PasajeroController extends Controller
 {
     /**
-     * Display a listing of the passengers.
+     * Muestra un listado de los pasajeros.
      *
-     * Users without the reservas.ver permission only get the passengers of their own reservations.
+     * Los usuarios sin el permiso reservas.ver solo obtienen los pasajeros de sus propias reservas.
      */
     public function index(Request $request): JsonResponse
     {
@@ -32,7 +32,7 @@ class PasajeroController extends Controller
     }
 
     /**
-     * Display the given passenger with their ticket.
+     * Muestra el pasajero indicado junto con su boleto.
      */
     public function show(Pasajero $pasajero): JsonResponse
     {
@@ -42,10 +42,10 @@ class PasajeroController extends Controller
     }
 
     /**
-     * Correct the personal data of the given passenger.
+     * Corrige los datos personales del pasajero indicado.
      *
-     * Passengers are created with their reservation, and their type cannot change
-     * because it determined the fare already charged.
+     * Los pasajeros se crean junto con su reserva y su tipo no puede cambiarse
+     * porque determinó la tarifa ya cobrada.
      */
     public function update(Request $request, Pasajero $pasajero): JsonResponse
     {

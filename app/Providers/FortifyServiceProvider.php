@@ -17,7 +17,7 @@ use Laravel\Fortify\Fortify;
 class FortifyServiceProvider extends ServiceProvider
 {
     /**
-     * Register any application services.
+     * Registra cualquier servicio de la aplicación.
      */
     public function register(): void
     {
@@ -25,7 +25,7 @@ class FortifyServiceProvider extends ServiceProvider
     }
 
     /**
-     * Bootstrap any application services.
+     * Inicializa cualquier servicio de la aplicación.
      */
     public function boot(): void
     {
@@ -35,7 +35,7 @@ class FortifyServiceProvider extends ServiceProvider
     }
 
     /**
-     * Configure Fortify actions.
+     * Configura las acciones de Fortify.
      */
     private function configureActions(): void
     {
@@ -44,7 +44,7 @@ class FortifyServiceProvider extends ServiceProvider
     }
 
     /**
-     * Configure Fortify views.
+     * Configura las vistas de Fortify.
      */
     private function configureViews(): void
     {
@@ -77,7 +77,7 @@ class FortifyServiceProvider extends ServiceProvider
     }
 
     /**
-     * Configure rate limiting.
+     * Configura la limitación de frecuencia de solicitudes.
      */
     private function configureRateLimiting(): void
     {

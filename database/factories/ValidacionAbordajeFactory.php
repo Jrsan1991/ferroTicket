@@ -13,7 +13,7 @@ use Illuminate\Database\Eloquent\Factories\Factory;
 class ValidacionAbordajeFactory extends Factory
 {
     /**
-     * Define the model's default state.
+     * Define el estado predeterminado del modelo.
      *
      * @return array<string, mixed>
      */

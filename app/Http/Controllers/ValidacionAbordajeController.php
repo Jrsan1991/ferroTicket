@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\Gate;
 class ValidacionAbordajeController extends Controller
 {
     /**
-     * Display a listing of the boarding validations, newest first.
+     * Muestra un listado de las validaciones de abordaje, de la más reciente a la más antigua.
      */
     public function index(): JsonResponse
     {
@@ -25,7 +25,7 @@ class ValidacionAbordajeController extends Controller
     }
 
     /**
-     * Display the given boarding validation.
+     * Muestra la validación de abordaje indicada.
      */
     public function show(ValidacionAbordaje $validacion): JsonResponse
     {
@@ -35,9 +35,9 @@ class ValidacionAbordajeController extends Controller
     }
 
     /**
-     * Validate a scanned ticket at boarding.
+     * Valida un boleto escaneado al abordar.
      *
-     * Every scan is recorded; an approved one marks the ticket as used so it cannot board twice.
+     * Cada escaneo queda registrado; uno aprobado marca el boleto como usado para evitar que aborde dos veces.
      */
     public function store(Request $request): JsonResponse
     {
@@ -72,7 +72,7 @@ class ValidacionAbordajeController extends Controller
     }
 
     /**
-     * Get the reason the ticket cannot board, or null when it can.
+     * Obtiene el motivo por el cual el boleto no puede abordar, o null cuando sí puede.
      */
     protected function motivoRechazo(Boleto $boleto): ?string
     {

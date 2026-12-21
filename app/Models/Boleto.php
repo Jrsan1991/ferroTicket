@@ -41,14 +41,14 @@ class Boleto extends Model
     use HasFactory;
 
     /**
-     * The ticket states that still hold a seat on the trip.
+     * Estados del boleto que todavía ocupan un asiento en el viaje.
      *
      * @var array<int, string>
      */
     public const ESTADOS_OCUPAN_ASIENTO = ['Pendiente', 'Emitido'];
 
     /**
-     * Get the reservation the ticket belongs to.
+     * Obtiene la reserva a la que pertenece el boleto.
      *
      * @return BelongsTo<Reserva, $this>
      */
@@ -58,7 +58,7 @@ class Boleto extends Model
     }
 
     /**
-     * Get the passenger holding the ticket.
+     * Obtiene el pasajero titular del boleto.
      *
      * @return BelongsTo<Pasajero, $this>
      */
@@ -68,7 +68,7 @@ class Boleto extends Model
     }
 
     /**
-     * Get the fare the ticket was sold with.
+     * Obtiene la tarifa con la que se vendió el boleto.
      *
      * @return BelongsTo<Tarifa, $this>
      */
@@ -78,7 +78,7 @@ class Boleto extends Model
     }
 
     /**
-     * Get the boarding validations performed on the ticket.
+     * Obtiene las validaciones de abordaje realizadas sobre el boleto.
      *
      * @return HasMany<ValidacionAbordaje, $this>
      */
@@ -88,7 +88,7 @@ class Boleto extends Model
     }
 
     /**
-     * Generate a new unique ticket code, used as the QR content.
+     * Genera un nuevo código único de boleto, utilizado como contenido del código QR.
      */
     public static function generarCodigo(): string
     {
@@ -96,7 +96,7 @@ class Boleto extends Model
     }
 
     /**
-     * Determine if the ticket can be used to board.
+     * Determina si el boleto puede utilizarse para abordar.
      */
     public function estaVigente(): bool
     {
@@ -104,7 +104,7 @@ class Boleto extends Model
     }
 
     /**
-     * Mark the ticket as used after a successful boarding.
+     * Marca el boleto como usado tras un abordaje exitoso.
      */
     public function marcarUsado(): bool
     {
@@ -112,7 +112,7 @@ class Boleto extends Model
     }
 
     /**
-     * Determine if the ticket can still be voided.
+     * Determina si el boleto todavía puede anularse.
      */
     public function puedeAnularse(): bool
     {
@@ -120,7 +120,7 @@ class Boleto extends Model
     }
 
     /**
-     * Void the ticket and release its seat on the trip.
+     * Anula el boleto y libera su asiento en el viaje.
      */
     public function anular(): void
     {
@@ -132,7 +132,7 @@ class Boleto extends Model
     }
 
     /**
-     * Get the attributes that should be cast.
+     * Obtiene los atributos que deben convertirse de tipo.
      *
      * @return array<string, string>
      */

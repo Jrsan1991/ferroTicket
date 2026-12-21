@@ -36,7 +36,7 @@ class Pasajero extends Model
     use HasFactory;
 
     /**
-     * Get the reservation the passenger belongs to.
+     * Obtiene la reserva a la que pertenece el pasajero.
      *
      * @return BelongsTo<Reserva, $this>
      */
@@ -46,7 +46,7 @@ class Pasajero extends Model
     }
 
     /**
-     * Get the passenger's ticket.
+     * Obtiene el boleto del pasajero.
      *
      * @return HasOne<Boleto, $this>
      */
@@ -56,7 +56,7 @@ class Pasajero extends Model
     }
 
     /**
-     * Get the attributes that should be cast.
+     * Obtiene los atributos que deben convertirse de tipo.
      *
      * @return array<string, string>
      */

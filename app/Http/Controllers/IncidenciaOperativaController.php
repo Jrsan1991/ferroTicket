@@ -12,7 +12,7 @@ use Illuminate\Validation\Rule;
 class IncidenciaOperativaController extends Controller
 {
     /**
-     * Display a listing of the operational incidents, newest first.
+     * Muestra un listado de las incidencias operativas, de la más reciente a la más antigua.
      */
     public function index(): JsonResponse
     {
@@ -24,7 +24,7 @@ class IncidenciaOperativaController extends Controller
     }
 
     /**
-     * Display the given operational incident.
+     * Muestra la incidencia operativa indicada.
      */
     public function show(IncidenciaOperativa $incidencia): JsonResponse
     {
@@ -34,7 +34,7 @@ class IncidenciaOperativaController extends Controller
     }
 
     /**
-     * Report a new operational incident.
+     * Reporta una nueva incidencia operativa.
      */
     public function store(Request $request): JsonResponse
     {
@@ -55,9 +55,9 @@ class IncidenciaOperativaController extends Controller
     }
 
     /**
-     * Update the given operational incident.
+     * Actualiza la incidencia operativa indicada.
      *
-     * Resolving the incident stamps its resolution time; reopening it clears that time.
+     * Al resolver la incidencia se registra la fecha y hora de resolución; al reabrirla se limpia ese valor.
      */
     public function update(Request $request, IncidenciaOperativa $incidencia): JsonResponse
     {
@@ -81,7 +81,7 @@ class IncidenciaOperativaController extends Controller
     }
 
     /**
-     * Remove the given operational incident.
+     * Elimina la incidencia operativa indicada.
      */
     public function destroy(IncidenciaOperativa $incidencia): JsonResponse
     {
@@ -95,7 +95,7 @@ class IncidenciaOperativaController extends Controller
     }
 
     /**
-     * Get the validation rules shared by store and update.
+     * Obtiene las reglas de validación compartidas por store y update.
      *
      * @return array<string, array<int, mixed>>
      */

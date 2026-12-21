@@ -15,7 +15,7 @@ const props = withDefaults(defineProps<Props>(), {
 
 const { getInitials } = useInitials();
 
-// Compute whether we should show the avatar image
+// Calcula si se debe mostrar la imagen de avatar
 const showAvatar = computed(
     () => props.user.avatar && props.user.avatar !== '',
 );

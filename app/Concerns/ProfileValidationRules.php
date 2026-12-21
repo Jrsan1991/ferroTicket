@@ -10,7 +10,7 @@ use Illuminate\Validation\Rules\Unique;
 trait ProfileValidationRules
 {
     /**
-     * Get the validation rules used to validate user profiles.
+     * Obtiene las reglas de validación utilizadas para validar perfiles de usuario.
      *
      * @return array<string, array<int, Unique|ValidationRule|array<mixed>|string>>
      */
@@ -25,7 +25,7 @@ trait ProfileValidationRules
     }
 
     /**
-     * Get the validation rules used to validate user names.
+     * Obtiene las reglas de validación utilizadas para validar nombres de usuario.
      *
      * @return array<int, Unique|ValidationRule|array<mixed>|string>
      */
@@ -35,7 +35,7 @@ trait ProfileValidationRules
     }
 
     /**
-     * Get the validation rules used to validate user identification numbers.
+     * Obtiene las reglas de validación utilizadas para validar los números de identificación del usuario.
      *
      * @return array<int, Unique|ValidationRule|array<mixed>|string>
      */
@@ -52,7 +52,7 @@ trait ProfileValidationRules
     }
 
     /**
-     * Get the validation rules used to validate usernames.
+     * Obtiene las reglas de validación utilizadas para validar los nombres de acceso (username).
      *
      * @return array<int, Unique|ValidationRule|array<mixed>|string>
      */
@@ -70,7 +70,7 @@ trait ProfileValidationRules
     }
 
     /**
-     * Get the validation rules used to validate user emails.
+     * Obtiene las reglas de validación utilizadas para validar los correos electrónicos del usuario.
      *
      * @return array<int, Unique|ValidationRule|array<mixed>|string>
      */

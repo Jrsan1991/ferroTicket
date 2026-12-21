@@ -11,7 +11,7 @@ use Illuminate\Database\Eloquent\Factories\Factory;
 class RolFactory extends Factory
 {
     /**
-     * Define the model's default state.
+     * Define el estado predeterminado del modelo.
      *
      * @return array<string, mixed>
      */
@@ -26,7 +26,7 @@ class RolFactory extends Factory
     }
 
     /**
-     * Indicate that the role is an administrator.
+     * Indica que el rol es de administrador.
      */
     public function administrador(): static
     {
@@ -36,7 +36,7 @@ class RolFactory extends Factory
     }
 
     /**
-     * Indicate that the role grants the given permissions.
+     * Indica que el rol otorga los permisos indicados.
      *
      * @param  array<int, string>  $permisos
      */

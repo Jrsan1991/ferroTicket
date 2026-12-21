@@ -13,7 +13,7 @@ use Illuminate\Database\Eloquent\Factories\Factory;
 class ReservaFactory extends Factory
 {
     /**
-     * Define the model's default state.
+     * Define el estado predeterminado del modelo.
      *
      * @return array<string, mixed>
      */
@@ -31,7 +31,7 @@ class ReservaFactory extends Factory
     }
 
     /**
-     * Indicate that the reservation has been paid and confirmed.
+     * Indica que la reserva ha sido pagada y confirmada.
      */
     public function confirmada(): static
     {
@@ -42,7 +42,7 @@ class ReservaFactory extends Factory
     }
 
     /**
-     * Indicate that the reservation has been cancelled.
+     * Indica que la reserva ha sido cancelada.
      */
     public function cancelada(): static
     {
@@ -53,7 +53,7 @@ class ReservaFactory extends Factory
     }
 
     /**
-     * Indicate that the pending reservation has passed its expiration time.
+     * Indica que la reserva pendiente ha superado su tiempo de expiración.
      */
     public function expirada(): static
     {

@@ -8,9 +8,9 @@ use Illuminate\Database\Seeder;
 class RolSeeder extends Seeder
 {
     /**
-     * Seed the application's base roles.
+     * Puebla los roles base de la aplicación.
      *
-     * Existing roles receive any missing base permissions without losing the ones granted later.
+     * Los roles existentes reciben los permisos base faltantes sin perder los otorgados posteriormente.
      */
     public function run(): void
     {
@@ -27,7 +27,7 @@ class RolSeeder extends Seeder
     }
 
     /**
-     * The base roles keyed by name.
+     * Los roles base indexados por nombre.
      *
      * @return array<string, array{descripcion: string, permisos: array<int, string>}>
      */

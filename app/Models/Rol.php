@@ -29,7 +29,7 @@ class Rol extends Model
     use HasFactory;
 
     /**
-     * Get the users that belong to this role.
+     * Obtiene los usuarios que pertenecen a este rol.
      *
      * @return HasMany<Usuario, $this>
      */
@@ -39,7 +39,7 @@ class Rol extends Model
     }
 
     /**
-     * Replace the role permissions.
+     * Reemplaza los permisos del rol.
      *
      * @param  array<int, string>  $permisos
      */
@@ -49,7 +49,7 @@ class Rol extends Model
     }
 
     /**
-     * Determine if the role grants the given permission.
+     * Determina si el rol concede el permiso indicado.
      */
     public function validarAutorizacion(string $permiso): bool
     {
@@ -57,7 +57,7 @@ class Rol extends Model
     }
 
     /**
-     * Determine if the role is an administrator role.
+     * Determina si el rol corresponde a un rol de administrador.
      */
     public function esAdministrador(): bool
     {
@@ -65,7 +65,7 @@ class Rol extends Model
     }
 
     /**
-     * Get the attributes that should be cast.
+     * Obtiene los atributos que deben convertirse de tipo.
      *
      * @return array<string, string>
      */

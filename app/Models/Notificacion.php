@@ -36,7 +36,7 @@ class Notificacion extends Model
     use HasFactory;
 
     /**
-     * The model's default attribute values, matching the database defaults.
+     * Valores predeterminados de los atributos del modelo, acordes con los valores por defecto de la base de datos.
      *
      * @var array<string, mixed>
      */
@@ -47,7 +47,7 @@ class Notificacion extends Model
     ];
 
     /**
-     * Get the user who receives the notification.
+     * Obtiene el usuario que recibe la notificación.
      *
      * @return BelongsTo<Usuario, $this>
      */
@@ -57,7 +57,7 @@ class Notificacion extends Model
     }
 
     /**
-     * Send an in-app notification to the given user.
+     * Envía una notificación dentro de la aplicación al usuario indicado.
      */
     public static function enviar(Usuario $usuario, string $titulo, string $mensaje, string $tipo = 'General', string $canal = 'Sistema'): self
     {
@@ -71,7 +71,7 @@ class Notificacion extends Model
     }
 
     /**
-     * Mark the notification as read.
+     * Marca la notificación como leída.
      */
     public function marcarLeida(): bool
     {
@@ -83,7 +83,7 @@ class Notificacion extends Model
     }
 
     /**
-     * Get the attributes that should be cast.
+     * Obtiene los atributos que deben convertirse de tipo.
      *
      * @return array<string, string>
      */

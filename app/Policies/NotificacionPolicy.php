@@ -8,9 +8,9 @@ use App\Models\Usuario;
 class NotificacionPolicy
 {
     /**
-     * Determine whether the user can list notifications.
+     * Determinar si el usuario puede listar notificaciones.
      *
-     * Every user only lists their own notifications.
+     * Cada usuario solo lista sus propias notificaciones.
      */
     public function viewAny(Usuario $usuario): bool
     {
@@ -18,7 +18,7 @@ class NotificacionPolicy
     }
 
     /**
-     * Determine whether the user can view the given notification.
+     * Determinar si el usuario puede ver la notificación indicada.
      */
     public function view(Usuario $usuario, Notificacion $notificacion): bool
     {
@@ -26,7 +26,7 @@ class NotificacionPolicy
     }
 
     /**
-     * Determine whether the user can send notifications to other users.
+     * Determinar si el usuario puede enviar notificaciones a otros usuarios.
      */
     public function create(Usuario $usuario): bool
     {
@@ -34,7 +34,7 @@ class NotificacionPolicy
     }
 
     /**
-     * Determine whether the user can mark the given notification as read.
+     * Determinar si el usuario puede marcar como leída la notificación indicada.
      */
     public function update(Usuario $usuario, Notificacion $notificacion): bool
     {
@@ -42,7 +42,7 @@ class NotificacionPolicy
     }
 
     /**
-     * Determine whether the user can delete the given notification.
+     * Determinar si el usuario puede eliminar la notificación indicada.
      */
     public function delete(Usuario $usuario, Notificacion $notificacion): bool
     {
@@ -50,7 +50,7 @@ class NotificacionPolicy
     }
 
     /**
-     * Determine whether the user receives the notification.
+     * Determinar si el usuario es destinatario de la notificación.
      */
     protected function esDestinatario(Usuario $usuario, Notificacion $notificacion): bool
     {

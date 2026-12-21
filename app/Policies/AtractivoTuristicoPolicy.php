@@ -8,9 +8,9 @@ use App\Models\Usuario;
 class AtractivoTuristicoPolicy
 {
     /**
-     * Determine whether the user can list tourist attractions.
+     * Determinar si el usuario puede listar atractivos turísticos.
      *
-     * Attractions are visible to every authenticated user, tourists included.
+     * Los atractivos son visibles para todo usuario autenticado, incluidos los turistas.
      */
     public function viewAny(Usuario $usuario): bool
     {
@@ -18,7 +18,7 @@ class AtractivoTuristicoPolicy
     }
 
     /**
-     * Determine whether the user can view the given tourist attraction.
+     * Determinar si el usuario puede ver el atractivo turístico indicado.
      */
     public function view(Usuario $usuario, AtractivoTuristico $atractivo): bool
     {
@@ -26,7 +26,7 @@ class AtractivoTuristicoPolicy
     }
 
     /**
-     * Determine whether the user can create tourist attractions.
+     * Determinar si el usuario puede crear atractivos turísticos.
      */
     public function create(Usuario $usuario): bool
     {
@@ -34,7 +34,7 @@ class AtractivoTuristicoPolicy
     }
 
     /**
-     * Determine whether the user can update the given tourist attraction.
+     * Determinar si el usuario puede actualizar el atractivo turístico indicado.
      */
     public function update(Usuario $usuario, AtractivoTuristico $atractivo): bool
     {
@@ -42,7 +42,7 @@ class AtractivoTuristicoPolicy
     }
 
     /**
-     * Determine whether the user can delete the given tourist attraction.
+     * Determinar si el usuario puede eliminar el atractivo turístico indicado.
      */
     public function delete(Usuario $usuario, AtractivoTuristico $atractivo): bool
     {
@@ -50,7 +50,7 @@ class AtractivoTuristicoPolicy
     }
 
     /**
-     * Determine whether the user can grant or revoke the official accreditation of attractions.
+     * Determinar si el usuario puede otorgar o revocar la acreditación oficial de atractivos.
      */
     public function acreditar(Usuario $usuario): bool
     {

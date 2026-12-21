@@ -8,7 +8,7 @@ use App\Models\Usuario;
 class IncidenciaOperativaPolicy
 {
     /**
-     * Determine whether the user can list operational incidents.
+     * Determinar si el usuario puede listar incidencias operativas.
      */
     public function viewAny(Usuario $usuario): bool
     {
@@ -16,7 +16,7 @@ class IncidenciaOperativaPolicy
     }
 
     /**
-     * Determine whether the user can view the given operational incident.
+     * Determinar si el usuario puede ver la incidencia operativa indicada.
      */
     public function view(Usuario $usuario, IncidenciaOperativa $incidencia): bool
     {
@@ -24,7 +24,7 @@ class IncidenciaOperativaPolicy
     }
 
     /**
-     * Determine whether the user can report operational incidents.
+     * Determinar si el usuario puede reportar incidencias operativas.
      */
     public function create(Usuario $usuario): bool
     {
@@ -32,7 +32,7 @@ class IncidenciaOperativaPolicy
     }
 
     /**
-     * Determine whether the user can update the given operational incident.
+     * Determinar si el usuario puede actualizar la incidencia operativa indicada.
      */
     public function update(Usuario $usuario, IncidenciaOperativa $incidencia): bool
     {
@@ -40,7 +40,7 @@ class IncidenciaOperativaPolicy
     }
 
     /**
-     * Determine whether the user can delete the given operational incident.
+     * Determinar si el usuario puede eliminar la incidencia operativa indicada.
      */
     public function delete(Usuario $usuario, IncidenciaOperativa $incidencia): bool
     {

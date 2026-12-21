@@ -13,7 +13,7 @@ use Illuminate\Database\Eloquent\Factories\Factory;
 class AtractivoTuristicoFactory extends Factory
 {
     /**
-     * Define the model's default state.
+     * Define el estado predeterminado del modelo.
      *
      * @return array<string, mixed>
      */
@@ -30,7 +30,7 @@ class AtractivoTuristicoFactory extends Factory
     }
 
     /**
-     * Indicate that the attraction is officially accredited.
+     * Indica que el atractivo está acreditado oficialmente.
      */
     public function acreditado(): static
     {
@@ -40,7 +40,7 @@ class AtractivoTuristicoFactory extends Factory
     }
 
     /**
-     * Indicate that the venture is managed by a registered user.
+     * Indica que el emprendimiento es administrado por un usuario registrado.
      */
     public function conResponsable(): static
     {

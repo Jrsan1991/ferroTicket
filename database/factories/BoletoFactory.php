@@ -14,7 +14,7 @@ use Illuminate\Database\Eloquent\Factories\Factory;
 class BoletoFactory extends Factory
 {
     /**
-     * Define the model's default state.
+     * Define el estado predeterminado del modelo.
      *
      * @return array<string, mixed>
      */
@@ -32,7 +32,7 @@ class BoletoFactory extends Factory
     }
 
     /**
-     * Indicate that the ticket is awaiting payment.
+     * Indica que el boleto está pendiente de pago.
      */
     public function pendiente(): static
     {
@@ -43,7 +43,7 @@ class BoletoFactory extends Factory
     }
 
     /**
-     * Indicate that the ticket has already been used to board.
+     * Indica que el boleto ya fue utilizado para abordar.
      */
     public function usado(): static
     {
@@ -53,7 +53,7 @@ class BoletoFactory extends Factory
     }
 
     /**
-     * Indicate that the ticket has been voided.
+     * Indica que el boleto ha sido anulado.
      */
     public function anulado(): static
     {
