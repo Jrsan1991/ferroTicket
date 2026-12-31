@@ -59,7 +59,7 @@ describe('store', function () {
         $this->actingAs(Usuario::factory()->administrador()->create())
             ->postJson(route('roles.store'), ['nombre' => 'Boletería', 'tipo_rol' => 'Boleteria'])
             ->assertUnprocessable()
-            ->assertJsonValidationErrors(['nombre' => 'The nombre has already been taken.']);
+            ->assertJsonValidationErrors(['nombre' => 'El valor de nombre ya está registrado.']);
     });
 });
 

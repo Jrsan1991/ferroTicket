@@ -16,6 +16,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
+use Illuminate\Http\Request;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
@@ -147,6 +148,39 @@ class Usuario extends Authenticatable implements MustVerifyEmail, PasskeyUser
     }
 
     /**
+     * Obtiene las aceptaciones de la política de protección de datos.
+     *
+     * @return HasMany<ConsentimientoLopdp, $this>
+     */
+    public function consentimientos(): HasMany
+    {
+        return $this->hasMany(ConsentimientoLopdp::class, 'id_usuario', 'id_usuario');
+    }
+
+    /**
+     * Determina si ya aceptó la versión vigente de la política de protección de datos.
+     */
+    public function haAceptadoPolitica(): bool
+    {
+        return $this->consentimientos()->where('version', config('lopdp.version'))->exists();
+    }
+
+    /**
+     * Guarda la aceptación de la política vigente con su fecha y el origen de la petición.
+     */
+    public function registrarConsentimiento(Request $request): ConsentimientoLopdp
+    {
+        return $this->consentimientos()->firstOrCreate(
+            ['version' => config('lopdp.version')],
+            [
+                'direccion_ip' => $request->ip(),
+                'user_agent' => Str::limit((string) $request->userAgent(), 255, ''),
+                'aceptado_en' => now(),
+            ],
+        );
+    }
+
+    /**
      * Determina si el rol del usuario concede el permiso indicado.
      */
     public function tienePermiso(string $permiso): bool
@@ -160,6 +194,14 @@ class Usuario extends Authenticatable implements MustVerifyEmail, PasskeyUser
     public function esAdministrador(): bool
     {
         return $this->rol->esAdministrador();
+    }
+
+    /**
+     * Determina si la cuenta debe confirmar un segundo factor para usar la aplicación.
+     */
+    public function requiereSegundoFactor(): bool
+    {
+        return config('auth.mfa.activo') && in_array($this->rol->tipo_rol, config('auth.mfa.tipos_rol'), true);
     }
 
     /**

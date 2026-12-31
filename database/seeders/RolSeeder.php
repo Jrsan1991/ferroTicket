@@ -2,26 +2,31 @@
 
 namespace Database\Seeders;
 
+use App\Models\Permiso;
 use App\Models\Rol;
 use Illuminate\Database\Seeder;
 
 class RolSeeder extends Seeder
 {
     /**
-     * Puebla los roles base de la aplicación.
+     * Puebla el catálogo de permisos y los ocho perfiles base del sistema.
      *
      * Los roles existentes reciben los permisos base faltantes sin perder los otorgados posteriormente.
      */
     public function run(): void
     {
+        foreach (Rol::PERMISOS_DISPONIBLES as $clave) {
+            Permiso::deClave($clave);
+        }
+
         foreach ($this->roles() as $nombre => ['descripcion' => $descripcion, 'permisos' => $permisos]) {
             $rol = Rol::firstOrCreate(
                 ['nombre' => $nombre],
                 ['tipo_rol' => $nombre, 'descripcion' => $descripcion, 'permisos' => $permisos],
             );
 
-            if (! $rol->wasRecentlyCreated && array_diff($permisos, $rol->permisos ?? []) !== []) {
-                $rol->asignarPrivilegios([...$rol->permisos ?? [], ...$permisos]);
+            if (! $rol->wasRecentlyCreated && array_diff($permisos, $rol->permisos) !== []) {
+                $rol->asignarPrivilegios([...$rol->permisos, ...$permisos]);
             }
         }
     }
@@ -67,6 +72,18 @@ class RolSeeder extends Seeder
             'Control' => [
                 'descripcion' => 'Usuario con permisos de control',
                 'permisos' => ['boletos.ver', 'validaciones.ver', 'validaciones.registrar', 'incidencias.crear'],
+            ],
+            'Gestor' => [
+                'descripcion' => 'Gestor institucional (GAD): consulta reservas, boletos y pagos',
+                'permisos' => ['reservas.ver', 'boletos.ver', 'pagos.ver'],
+            ],
+            'Financiero' => [
+                'descripcion' => 'Personal administrativo y financiero: tarifas y pagos',
+                'permisos' => [
+                    'tarifas.crear', 'tarifas.editar', 'tarifas.eliminar',
+                    'reservas.ver', 'boletos.ver',
+                    'pagos.ver', 'pagos.registrar', 'pagos.editar',
+                ],
             ],
         ];
     }

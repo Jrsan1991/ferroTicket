@@ -43,6 +43,16 @@ it('decides whether a user can manage another user', function (string $habilidad
     'unpermitted user on regular user' => ['sin permiso', 'sin permiso', false],
 ]);
 
+it('does not let a user manage an account with privileges they lack', function (string $habilidad, array $permisosObjetivo, bool $esperado) {
+    $actor = Usuario::factory()->conPermisos(['usuarios.editar', 'usuarios.eliminar', 'pagos.ver'])->create();
+    $objetivo = Usuario::factory()->conPermisos($permisosObjetivo)->create();
+
+    expect($actor->can($habilidad, $objetivo))->toBe($esperado);
+})->with(['update', 'delete'])->with([
+    'a subset of the own permissions' => [['pagos.ver'], true],
+    'a permission the actor lacks' => [['pagos.ver', 'pagos.editar'], false],
+]);
+
 it('forbids deactivating the own account or one that is already inactive', function () {
     $administrador = Usuario::factory()->administrador()->create();
 

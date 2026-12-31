@@ -53,7 +53,7 @@ describe('store', function () {
         $this->actingAs(Usuario::factory()->conPermisos(['tarifas.crear'])->create())
             ->postJson(route('tarifas.store'), ['tipo_pasajero' => 'Mascota'])
             ->assertUnprocessable()
-            ->assertJsonValidationErrors(['tipo_pasajero' => 'The selected tipo pasajero is invalid.']);
+            ->assertJsonValidationErrors(['tipo_pasajero' => 'El valor seleccionado en tipo de pasajero no es válido.']);
     });
 
     it('returns 403 without the tarifas.crear permission', function () {

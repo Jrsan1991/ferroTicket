@@ -76,7 +76,7 @@ describe('store', function () {
         $this->actingAs(Usuario::factory()->conPermisos(['validaciones.registrar'])->create())
             ->postJson(route('validaciones.store'), ['codigo_boleto' => 'BOL-INEXISTENTE', 'estacion' => 'Ibarra'])
             ->assertUnprocessable()
-            ->assertJsonValidationErrors(['codigo_boleto' => 'The selected codigo boleto is invalid.']);
+            ->assertJsonValidationErrors(['codigo_boleto' => 'El valor seleccionado en código de boleto no es válido.']);
     });
 
     it('returns 403 without the validaciones.registrar permission', function () {

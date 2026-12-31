@@ -118,16 +118,28 @@ function limpiarFiltros(): void {
     filtrar();
 }
 
-// Verifica si el usuario autenticado puede editar al usuario objetivo según jerarquía.
-function puedeEditarUsuario(objetivo: UsuarioDetalle): boolean {
-    if (!props.permisos.editar) {
-        return false;
+// Refleja la jerarquía del servidor: sin ser administrador solo se gestionan cuentas
+// propias o cuyos permisos también se tienen.
+function puedeGestionar(objetivo: UsuarioDetalle): boolean {
+    if (
+        props.permisos.esAdministrador ||
+        objetivo.id_usuario === idUsuarioActual.value
+    ) {
+        return true;
     }
 
+    const propios = page.props.auth.user.rol?.permisos ?? [];
+
     return (
-        props.permisos.esAdministrador ||
-        objetivo.rol?.tipo_rol !== 'Administrador'
+        objetivo.rol?.tipo_rol !== 'Administrador' &&
+        (objetivo.rol?.permisos ?? []).every((permiso) =>
+            propios.includes(permiso),
+        )
     );
+}
+
+function puedeEditarUsuario(objetivo: UsuarioDetalle): boolean {
+    return props.permisos.editar && puedeGestionar(objetivo);
 }
 
 // Solo se desactivan cuentas activas y ajenas, respetando la jerarquía.
@@ -140,10 +152,7 @@ function puedeDesactivarUsuario(objetivo: UsuarioDetalle): boolean {
         return false;
     }
 
-    return (
-        props.permisos.esAdministrador ||
-        objetivo.rol?.tipo_rol !== 'Administrador'
-    );
+    return puedeGestionar(objetivo);
 }
 
 function solicitarDesactivacion(usuario: UsuarioDetalle): void {

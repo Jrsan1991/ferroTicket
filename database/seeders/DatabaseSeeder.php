@@ -20,7 +20,8 @@ class DatabaseSeeder extends Seeder
 
         $rolAdministrador = Rol::where('nombre', 'Administrador')->firstOrFail();
 
-        Usuario::factory()->create([
+        // Sin consentimiento previo: quien use la cuenta debe aceptar la política de datos por sí mismo.
+        Usuario::factory()->sinConsentimiento()->create([
             'id_rol' => $rolAdministrador->id_rol,
             'nombre' => 'Test',
             'apellido' => 'User',

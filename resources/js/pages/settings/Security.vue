@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { Form, Head } from '@inertiajs/vue3';
+import { ref } from 'vue';
 import SecurityController from '@/actions/App/Http/Controllers/Settings/SecurityController';
 import Heading from '@/components/Heading.vue';
 import InputError from '@/components/InputError.vue';
+import MedidorContrasena from '@/components/MedidorContrasena.vue';
 import PasswordInput from '@/components/PasswordInput.vue';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
@@ -20,11 +22,13 @@ type Props = {
 
 const props = defineProps<Props>();
 
+const nuevaContrasena = ref('');
+
 defineOptions({
     layout: {
         breadcrumbs: [
             {
-                title: 'Security settings',
+                title: 'Seguridad',
                 href: edit(),
             },
         ],
@@ -33,15 +37,15 @@ defineOptions({
 </script>
 
 <template>
-    <Head title="Security settings" />
+    <Head title="Seguridad" />
 
-    <h1 class="sr-only">Security settings</h1>
+    <h1 class="sr-only">Seguridad de la cuenta</h1>
 
     <div class="space-y-6">
         <Heading
             variant="small"
-            title="Update password"
-            description="Ensure your account is using a long, random password to stay secure"
+            title="Cambiar contraseña"
+            description="Usa una contraseña larga y que no repitas en otros sitios"
         />
 
         <Form
@@ -50,6 +54,8 @@ defineOptions({
                 preserveScroll: true,
             }"
             reset-on-success
+            @success="nuevaContrasena = ''"
+            @error="nuevaContrasena = ''"
             :reset-on-error="[
                 'password',
                 'password_confirmation',
@@ -59,38 +65,43 @@ defineOptions({
             v-slot="{ errors, processing }"
         >
             <div class="grid gap-2">
-                <Label for="current_password">Current password</Label>
+                <Label for="current_password">Contraseña actual</Label>
                 <PasswordInput
                     id="current_password"
                     name="current_password"
                     class="mt-1 block w-full"
                     autocomplete="current-password"
-                    placeholder="Current password"
+                    placeholder="Contraseña actual"
                 />
                 <InputError :message="errors.current_password" />
             </div>
 
             <div class="grid gap-2">
-                <Label for="password">New password</Label>
+                <Label for="password">Nueva contraseña</Label>
                 <PasswordInput
                     id="password"
+                    v-model="nuevaContrasena"
                     name="password"
                     class="mt-1 block w-full"
                     autocomplete="new-password"
-                    placeholder="New password"
+                    placeholder="Nueva contraseña"
                     :passwordrules="props.passwordRules"
+                />
+                <MedidorContrasena
+                    :password="nuevaContrasena"
+                    :reglas="props.passwordRules"
                 />
                 <InputError :message="errors.password" />
             </div>
 
             <div class="grid gap-2">
-                <Label for="password_confirmation">Confirm password</Label>
+                <Label for="password_confirmation">Confirmar contraseña</Label>
                 <PasswordInput
                     id="password_confirmation"
                     name="password_confirmation"
                     class="mt-1 block w-full"
                     autocomplete="new-password"
-                    placeholder="Confirm password"
+                    placeholder="Confirmar contraseña"
                     :passwordrules="props.passwordRules"
                 />
                 <InputError :message="errors.password_confirmation" />
@@ -101,7 +112,7 @@ defineOptions({
                     :disabled="processing"
                     data-test="update-password-button"
                 >
-                    Save
+                    Guardar
                 </Button>
             </div>
         </Form>

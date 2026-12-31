@@ -3,28 +3,49 @@
 use App\Http\Controllers\AtractivoTuristicoController;
 use App\Http\Controllers\BitacoraAuditoriaController;
 use App\Http\Controllers\BoletoController;
+use App\Http\Controllers\ConsentimientoController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\IncidenciaOperativaController;
+use App\Http\Controllers\MatrizPermisoController;
 use App\Http\Controllers\NotificacionController;
 use App\Http\Controllers\PagoController;
 use App\Http\Controllers\PasajeroController;
 use App\Http\Controllers\ReservaController;
 use App\Http\Controllers\RolController;
 use App\Http\Controllers\RutaFerroviariaController;
+use App\Http\Controllers\SegundoFactorController;
 use App\Http\Controllers\TarifaController;
 use App\Http\Controllers\UsuarioController;
 use App\Http\Controllers\ValidacionAbordajeController;
 use App\Http\Controllers\ViajeController;
+use App\Http\Middleware\RequiereConsentimientoLopdp;
 use Illuminate\Foundation\Http\Middleware\HandlePrecognitiveRequests;
 use Illuminate\Support\Facades\Route;
 
 Route::inertia('/', 'Welcome')->name('home');
+
+// Fuera del grupo "verified": el segundo factor y el consentimiento se piden antes que cualquier otra cosa.
+Route::middleware('auth')->group(function () {
+    Route::get('segundo-factor', [SegundoFactorController::class, 'show'])->name('segundo-factor.show');
+    Route::post('segundo-factor', [SegundoFactorController::class, 'store'])
+        ->middleware('throttle:6,1,segundo-factor')
+        ->name('segundo-factor.store');
+    Route::post('segundo-factor/reenviar', [SegundoFactorController::class, 'reenviar'])
+        ->middleware('throttle:6,1,segundo-factor-reenvio')
+        ->name('segundo-factor.reenviar');
+
+    Route::post('consentimiento', [ConsentimientoController::class, 'store'])->name('consentimiento.store');
+});
 
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('dashboard', DashboardController::class)->name('dashboard');
 
     Route::resource('usuarios', UsuarioController::class)
         ->middlewareFor(['store', 'update'], HandlePrecognitiveRequests::class);
+
+    // Antes del recurso, para que "matriz" no se interprete como el identificador de un rol.
+    Route::get('roles/matriz', [MatrizPermisoController::class, 'edit'])->name('roles.matriz.edit');
+    Route::put('roles/matriz', [MatrizPermisoController::class, 'update'])->name('roles.matriz.update');
 
     Route::apiResource('roles', RolController::class)
         ->only(['index', 'store', 'update', 'destroy'])
@@ -41,7 +62,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::apiResource('tarifas', TarifaController::class);
 
     Route::resource('reservas', ReservaController::class)
-        ->except(['edit', 'destroy']);
+        ->except(['edit', 'destroy'])
+        ->middlewareFor(['create', 'store'], RequiereConsentimientoLopdp::class);
 
     Route::apiResource('pasajeros', PasajeroController::class)
         ->only(['index', 'show', 'update']);
@@ -50,7 +72,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ->only(['index', 'show', 'update']);
 
     Route::apiResource('pagos', PagoController::class)
-        ->except(['destroy']);
+        ->except(['destroy'])
+        ->middlewareFor('store', RequiereConsentimientoLopdp::class);
 
     Route::apiResource('validaciones', ValidacionAbordajeController::class)
         ->only(['index', 'show', 'store'])

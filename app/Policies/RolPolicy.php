@@ -48,4 +48,12 @@ class RolPolicy
     {
         return $usuario->esAdministrador();
     }
+
+    /**
+     * Determinar si el usuario puede editar la matriz de permisos.
+     */
+    public function asignarPermisos(Usuario $usuario): bool
+    {
+        return $usuario->esAdministrador();
+    }
 }

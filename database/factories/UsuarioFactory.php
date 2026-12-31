@@ -42,6 +42,24 @@ class UsuarioFactory extends Factory
     }
 
     /**
+     * Las cuentas de prueba ya han aceptado la política de datos, como las registradas desde el sitio.
+     */
+    public function configure(): static
+    {
+        return $this->afterCreating(function (Usuario $usuario): void {
+            $usuario->consentimientos()->create(['version' => config('lopdp.version'), 'aceptado_en' => now()]);
+        });
+    }
+
+    /**
+     * Indica que la cuenta todavía no ha aceptado la política de datos.
+     */
+    public function sinConsentimiento(): static
+    {
+        return $this->afterCreating(fn (Usuario $usuario) => $usuario->consentimientos()->delete());
+    }
+
+    /**
      * Indica que el correo electrónico del modelo no debe estar verificado.
      */
     public function unverified(): static

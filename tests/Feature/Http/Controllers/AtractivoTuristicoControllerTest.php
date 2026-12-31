@@ -102,7 +102,7 @@ describe('store', function () {
         $this->actingAs(Usuario::factory()->conPermisos(['atractivos.crear'])->create())
             ->postJson(route('atractivos.store'), ['id_ruta' => 999])
             ->assertUnprocessable()
-            ->assertJsonValidationErrors(['id_ruta' => 'The selected id ruta is invalid.']);
+            ->assertJsonValidationErrors(['id_ruta' => 'El valor seleccionado en ruta no es válido.']);
     });
 });
 

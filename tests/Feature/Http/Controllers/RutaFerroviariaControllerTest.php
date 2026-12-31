@@ -74,14 +74,14 @@ describe('store', function () {
         $this->actingAs(Usuario::factory()->conPermisos(['rutas.crear'])->create())
             ->postJson(route('rutas.store'), ['codigo_ruta' => 'RT-001'])
             ->assertUnprocessable()
-            ->assertJsonValidationErrors(['codigo_ruta' => 'The codigo ruta has already been taken.']);
+            ->assertJsonValidationErrors(['codigo_ruta' => 'El valor de código de ruta ya está registrado.']);
     });
 
     it('returns 422 when origin and destination are the same station', function () {
         $this->actingAs(Usuario::factory()->conPermisos(['rutas.crear'])->create())
             ->postJson(route('rutas.store'), ['estacion_origen' => 'Trujillo', 'estacion_destino' => 'Trujillo'])
             ->assertUnprocessable()
-            ->assertJsonValidationErrors(['estacion_destino' => 'The estacion destino field and estacion origen must be different.']);
+            ->assertJsonValidationErrors(['estacion_destino' => 'Los campos estación de destino y estación de origen deben ser diferentes.']);
     });
 });
 

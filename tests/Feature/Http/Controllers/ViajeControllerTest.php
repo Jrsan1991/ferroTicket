@@ -74,14 +74,14 @@ describe('store', function () {
         $this->actingAs(Usuario::factory()->conPermisos(['viajes.crear'])->create())
             ->postJson(route('viajes.store'), ['id_ruta' => $ruta->id_ruta])
             ->assertUnprocessable()
-            ->assertJsonValidationErrors(['id_ruta' => 'The selected id ruta is invalid.']);
+            ->assertJsonValidationErrors(['id_ruta' => 'El valor seleccionado en ruta no es válido.']);
     });
 
     it('returns 422 when the departure is in the past', function () {
         $this->actingAs(Usuario::factory()->conPermisos(['viajes.crear'])->create())
             ->postJson(route('viajes.store'), ['fecha_hora_salida' => now()->subHour()->toDateTimeString()])
             ->assertUnprocessable()
-            ->assertJsonValidationErrors(['fecha_hora_salida' => 'The fecha hora salida field must be a date after now.']);
+            ->assertJsonValidationErrors(['fecha_hora_salida' => 'El campo fecha y hora de salida debe ser una fecha posterior a ahora.']);
     });
 
     it('returns 422 when the arrival is not after the departure', function () {
@@ -90,14 +90,14 @@ describe('store', function () {
         $this->actingAs(Usuario::factory()->conPermisos(['viajes.crear'])->create())
             ->postJson(route('viajes.store'), ['fecha_hora_salida' => $salida, 'fecha_hora_llegada' => $salida])
             ->assertUnprocessable()
-            ->assertJsonValidationErrors(['fecha_hora_llegada' => 'The fecha hora llegada field must be a date after fecha hora salida.']);
+            ->assertJsonValidationErrors(['fecha_hora_llegada' => 'El campo fecha y hora de llegada debe ser una fecha posterior a fecha y hora de salida.']);
     });
 
     it('returns 422 when the available seats exceed the capacity', function () {
         $this->actingAs(Usuario::factory()->conPermisos(['viajes.crear'])->create())
             ->postJson(route('viajes.store'), ['capacidad_total' => 50, 'asientos_disponibles' => 51])
             ->assertUnprocessable()
-            ->assertJsonValidationErrors(['asientos_disponibles' => 'The asientos disponibles field must be less than or equal to 50.']);
+            ->assertJsonValidationErrors(['asientos_disponibles' => 'El campo asientos disponibles debe ser menor o igual que 50.']);
     });
 });
 

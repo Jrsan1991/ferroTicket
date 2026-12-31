@@ -1,7 +1,15 @@
 <script setup lang="ts">
-import { Head, useForm } from '@inertiajs/vue3';
-import { Pencil, Plus, Search, ShieldCheck, Trash2 } from '@lucide/vue';
+import { Head, Link, useForm } from '@inertiajs/vue3';
+import {
+    Grid3x3,
+    Pencil,
+    Plus,
+    Search,
+    ShieldCheck,
+    Trash2,
+} from '@lucide/vue';
 import { computed, ref } from 'vue';
+import { edit as matriz } from '@/actions/App/Http/Controllers/MatrizPermisoController';
 import {
     destroy,
     index,
@@ -113,7 +121,10 @@ function abrirEdicion(rol: RolGestionado): void {
     formulario.nombre = rol.nombre;
     formulario.tipo_rol = rol.tipo_rol;
     formulario.descripcion = rol.descripcion ?? '';
-    formulario.permisos = [...(rol.permisos ?? [])];
+    // Las claves fuera del catálogo no tienen casilla y el servidor las rechazaría.
+    formulario.permisos = (rol.permisos ?? []).filter((permiso) =>
+        props.permisosDisponibles.includes(permiso),
+    );
     dialogoFormularioAbierto.value = true;
 }
 
@@ -175,14 +186,22 @@ function confirmarEliminacion(): void {
                 description="Define los perfiles del sistema y los permisos que concede cada uno."
             />
 
-            <Button
-                v-if="puedeGestionar"
-                data-test="nuevo-rol"
-                @click="abrirCreacion"
-            >
-                <Plus class="size-4" />
-                <span>Nuevo rol</span>
-            </Button>
+            <div class="flex flex-wrap gap-2">
+                <Button variant="outline" as-child data-test="ver-matriz">
+                    <Link :href="matriz()">
+                        <Grid3x3 class="size-4" />
+                        <span>Matriz de permisos</span>
+                    </Link>
+                </Button>
+                <Button
+                    v-if="puedeGestionar"
+                    data-test="nuevo-rol"
+                    @click="abrirCreacion"
+                >
+                    <Plus class="size-4" />
+                    <span>Nuevo rol</span>
+                </Button>
+            </div>
         </div>
 
         <Card>

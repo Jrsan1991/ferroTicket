@@ -42,7 +42,7 @@ describe('update', function () {
         $this->actingAs($pasajero->reserva->usuario)
             ->patchJson(route('pasajeros.update', $pasajero), ['identificacion' => '1100000009'])
             ->assertUnprocessable()
-            ->assertJsonValidationErrors(['identificacion' => 'The identificacion has already been taken.']);
+            ->assertJsonValidationErrors(['identificacion' => 'El valor de identificación ya está registrado.']);
     });
 
     it('returns 409 when the reservation is cancelled', function () {

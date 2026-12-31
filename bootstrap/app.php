@@ -3,6 +3,7 @@
 use App\Http\Middleware\EnsureUsuarioIsActive;
 use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
+use App\Http\Middleware\RequiereSegundoFactor;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -18,11 +19,15 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->encryptCookies(except: ['appearance', 'sidebar_state']);
 
+        // Al cambiar o restablecer la contraseña se cierran las demás sesiones de la cuenta.
+        $middleware->authenticateSessions();
+
         $middleware->web(append: [
             HandleAppearance::class,
             HandleInertiaRequests::class,
             // Va después de Inertia para que sus redirecciones se conviertan en 303 en PUT, PATCH y DELETE.
             EnsureUsuarioIsActive::class,
+            RequiereSegundoFactor::class,
             AddLinkHeadersForPreloadedAssets::class,
         ]);
     })

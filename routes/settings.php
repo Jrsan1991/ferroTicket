@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Settings\PrivacidadController;
 use App\Http\Controllers\Settings\ProfileController;
 use App\Http\Controllers\Settings\SecurityController;
 use Illuminate\Auth\Middleware\RequirePassword;
@@ -10,6 +11,10 @@ Route::middleware(['auth'])->group(function () {
 
     Route::get('settings/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('settings/profile', [ProfileController::class, 'update'])->name('profile.update');
+
+    // Sin exigir correo verificado: los derechos sobre los datos se ejercen en cualquier momento.
+    Route::get('settings/privacidad', [PrivacidadController::class, 'edit'])->name('privacidad.edit');
+    Route::get('settings/privacidad/datos', [PrivacidadController::class, 'exportar'])->name('privacidad.exportar');
 });
 
 Route::middleware(['auth', 'verified'])->group(function () {

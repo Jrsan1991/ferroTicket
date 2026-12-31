@@ -2,11 +2,13 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\BitacoraAuditoria;
 use App\Models\Rol;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response as InertiaResponse;
 
@@ -42,7 +44,7 @@ class RolController extends Controller
             'tipo_rol' => 'required|string|max:40',
             'descripcion' => 'nullable|string',
             'permisos' => 'nullable|array',
-            'permisos.*' => 'string',
+            'permisos.*' => ['string', Rule::in(Rol::PERMISOS_DISPONIBLES)],
         ]);
 
         $rol = Rol::create($data);
@@ -68,10 +70,16 @@ class RolController extends Controller
             'tipo_rol' => 'sometimes|required|string|max:40',
             'descripcion' => 'nullable|string',
             'permisos' => 'nullable|array',
-            'permisos.*' => 'string',
+            'permisos.*' => ['string', Rule::in(Rol::PERMISOS_DISPONIBLES)],
         ]);
 
+        $anteriores = $rol->permisos;
+
         $rol->update($data);
+
+        if (array_diff($anteriores, $rol->permisos) !== [] || array_diff($rol->permisos, $anteriores) !== []) {
+            BitacoraAuditoria::registrar('Actualizar', $rol, ['permisos' => $anteriores], ['permisos' => $rol->permisos]);
+        }
 
         if ($request->expectsJson()) {
             return response()->json($rol);

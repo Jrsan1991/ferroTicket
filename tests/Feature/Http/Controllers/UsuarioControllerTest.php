@@ -146,7 +146,7 @@ describe('index', function () {
         $this->actingAs(Usuario::factory()->administrador()->create())
             ->getJson(route('usuarios.index', ['estado' => 'borrado']))
             ->assertUnprocessable()
-            ->assertJsonValidationErrors(['estado' => 'The selected estado is invalid.']);
+            ->assertJsonValidationErrors(['estado' => 'El valor seleccionado en estado no es válido.']);
     });
 });
 
@@ -222,7 +222,7 @@ describe('store', function () {
         $this->actingAs(Usuario::factory()->administrador()->create())
             ->postJson(route('usuarios.store'), datosUsuarioValidos(['email' => 'ANA@Example.com']))
             ->assertUnprocessable()
-            ->assertJsonValidationErrors(['email' => 'The email has already been taken.']);
+            ->assertJsonValidationErrors(['email' => 'El valor de correo electrónico ya está registrado.']);
     });
 
     it('returns 403 when the role lacks the permission', function () {
@@ -258,13 +258,13 @@ describe('store', function () {
             ->postJson(route('usuarios.store'), [])
             ->assertUnprocessable()
             ->assertJsonValidationErrors([
-                'id_rol' => 'The id rol field is required.',
-                'nombre' => 'The nombre field is required.',
-                'apellido' => 'The apellido field is required.',
-                'identificacion' => 'The identificacion field is required.',
-                'email' => 'The email field is required.',
-                'username' => 'The username field is required.',
-                'password' => 'The password field is required.',
+                'id_rol' => 'El campo rol es obligatorio.',
+                'nombre' => 'El campo nombre es obligatorio.',
+                'apellido' => 'El campo apellido es obligatorio.',
+                'identificacion' => 'El campo identificación es obligatorio.',
+                'email' => 'El campo correo electrónico es obligatorio.',
+                'username' => 'El campo nombre de usuario es obligatorio.',
+                'password' => 'El campo contraseña es obligatorio.',
             ]);
     });
 
@@ -272,7 +272,7 @@ describe('store', function () {
         $this->actingAs(Usuario::factory()->administrador()->create())
             ->postJson(route('usuarios.store'), datosUsuarioValidos(['id_rol' => 999]))
             ->assertUnprocessable()
-            ->assertJsonValidationErrors(['id_rol' => 'The selected id rol is invalid.']);
+            ->assertJsonValidationErrors(['id_rol' => 'El valor seleccionado en rol no es válido.']);
     });
 
     it('returns 422 when a unique field is already taken', function (string $campo, string $valor, string $mensaje) {
@@ -285,30 +285,30 @@ describe('store', function () {
 
         expect(Usuario::where($campo, $valor)->count())->toBe(1);
     })->with([
-        'email' => ['email', 'ana@example.com', 'The email has already been taken.'],
-        'username' => ['username', 'ana_perez', 'The username has already been taken.'],
-        'identificacion' => ['identificacion', '0102030405', 'The identificacion has already been taken.'],
+        'email' => ['email', 'ana@example.com', 'El valor de correo electrónico ya está registrado.'],
+        'username' => ['username', 'ana_perez', 'El valor de nombre de usuario ya está registrado.'],
+        'identificacion' => ['identificacion', '0102030405', 'El valor de identificación ya está registrado.'],
     ]);
 
     it('returns 422 when the name does not fit in the database', function () {
         $this->actingAs(Usuario::factory()->administrador()->create())
             ->postJson(route('usuarios.store'), datosUsuarioValidos(['nombre' => str_repeat('a', 61)]))
             ->assertUnprocessable()
-            ->assertJsonValidationErrors(['nombre' => 'The nombre field must not be greater than 60 characters.']);
+            ->assertJsonValidationErrors(['nombre' => 'El campo nombre no debe tener más de 60 caracteres.']);
     });
 
     it('returns 422 when the password confirmation does not match', function () {
         $this->actingAs(Usuario::factory()->administrador()->create())
             ->postJson(route('usuarios.store'), datosUsuarioValidos(['password_confirmation' => 'otra-clave']))
             ->assertUnprocessable()
-            ->assertJsonValidationErrors(['password' => 'The password field confirmation does not match.']);
+            ->assertJsonValidationErrors(['password' => 'La confirmación de contraseña no coincide.']);
     });
 
     it('returns 422 when the birth date is not in the past', function () {
         $this->actingAs(Usuario::factory()->administrador()->create())
             ->postJson(route('usuarios.store'), datosUsuarioValidos(['fecha_nacimiento' => now()->addDay()->toDateString()]))
             ->assertUnprocessable()
-            ->assertJsonValidationErrors(['fecha_nacimiento' => 'The fecha nacimiento field must be a date before today.']);
+            ->assertJsonValidationErrors(['fecha_nacimiento' => 'El campo fecha de nacimiento debe ser una fecha anterior a hoy.']);
     });
 });
 
@@ -321,7 +321,7 @@ describe('real-time validation', function () {
             ->withHeader('Precognition-Validate-Only', 'email')
             ->postJson(route('usuarios.store'), ['email' => 'ana@example.com'])
             ->assertUnprocessable()
-            ->assertJsonValidationErrors(['email' => 'The email has already been taken.'])
+            ->assertJsonValidationErrors(['email' => 'El valor de correo electrónico ya está registrado.'])
             ->assertJsonMissingValidationErrors(['nombre']);
     });
 
@@ -400,7 +400,7 @@ describe('update', function () {
         $this->actingAs(Usuario::factory()->administrador()->create())
             ->patchJson(route('usuarios.update', $usuario), ['email' => 'Otro@Example.com'])
             ->assertUnprocessable()
-            ->assertJsonValidationErrors(['email' => 'The email has already been taken.']);
+            ->assertJsonValidationErrors(['email' => 'El valor de correo electrónico ya está registrado.']);
 
         expect($usuario->fresh()->email)->not->toBe($otro->email);
     });
@@ -481,7 +481,7 @@ describe('update', function () {
     it('lets a non-administrator edit other data when the role is sent unchanged', function () {
         $usuario = Usuario::factory()->conPermisos(['pagos.ver'])->create();
 
-        $this->actingAs(Usuario::factory()->conPermisos(['usuarios.editar'])->create())
+        $this->actingAs(Usuario::factory()->conPermisos(['usuarios.editar', 'pagos.ver'])->create())
             ->patchJson(route('usuarios.update', $usuario), ['nombre' => 'Carlos', 'id_rol' => $usuario->id_rol])
             ->assertOk()
             ->assertJsonPath('nombre', 'Carlos');
@@ -525,7 +525,7 @@ describe('destroy', function () {
         $this->actingAs(Usuario::factory()->administrador()->create())
             ->deleteJson(route('usuarios.destroy', $usuario))
             ->assertUnprocessable()
-            ->assertJsonValidationErrors(['motivo' => 'The motivo field is required.']);
+            ->assertJsonValidationErrors(['motivo' => 'El campo motivo es obligatorio.']);
 
         expect($usuario->fresh()->activo)->toBeTrue();
     });

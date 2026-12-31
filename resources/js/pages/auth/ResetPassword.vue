@@ -2,17 +2,19 @@
 import { Form, Head } from '@inertiajs/vue3';
 import { ref } from 'vue';
 import InputError from '@/components/InputError.vue';
+import MedidorContrasena from '@/components/MedidorContrasena.vue';
 import PasswordInput from '@/components/PasswordInput.vue';
+import TextLink from '@/components/TextLink.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
-import { update } from '@/routes/password';
+import { request, update } from '@/routes/password';
 
 defineOptions({
     layout: {
-        title: 'Reset password',
-        description: 'Please enter your new password below',
+        title: 'Crear nueva contraseña',
+        description: 'El enlace vence a los 15 minutos y sirve una sola vez',
     },
 });
 
@@ -23,10 +25,11 @@ const props = defineProps<{
 }>();
 
 const inputEmail = ref(props.email);
+const password = ref('');
 </script>
 
 <template>
-    <Head title="Reset password" />
+    <Head title="Crear nueva contraseña" />
 
     <Form
         v-bind="update.form()"
@@ -36,7 +39,7 @@ const inputEmail = ref(props.email);
     >
         <div class="grid gap-6">
             <div class="grid gap-2">
-                <Label for="email">Email</Label>
+                <Label for="email">Correo electrónico</Label>
                 <Input
                     id="email"
                     type="email"
@@ -47,30 +50,37 @@ const inputEmail = ref(props.email);
                     readonly
                 />
                 <InputError :message="errors.email" class="mt-2" />
+                <TextLink v-if="errors.email" :href="request()" class="text-sm">
+                    Solicitar un enlace nuevo
+                </TextLink>
             </div>
 
             <div class="grid gap-2">
-                <Label for="password">Password</Label>
+                <Label for="password">Nueva contraseña</Label>
                 <PasswordInput
                     id="password"
+                    v-model="password"
                     name="password"
                     autocomplete="new-password"
                     class="mt-1 block w-full"
                     autofocus
-                    placeholder="Password"
                     :passwordrules="passwordRules"
+                    :aria-invalid="errors.password ? true : undefined"
+                />
+                <MedidorContrasena
+                    :password="password"
+                    :reglas="passwordRules"
                 />
                 <InputError :message="errors.password" />
             </div>
 
             <div class="grid gap-2">
-                <Label for="password_confirmation"> Confirm password </Label>
+                <Label for="password_confirmation">Confirmar contraseña</Label>
                 <PasswordInput
                     id="password_confirmation"
                     name="password_confirmation"
                     autocomplete="new-password"
                     class="mt-1 block w-full"
-                    placeholder="Confirm password"
                     :passwordrules="passwordRules"
                 />
                 <InputError :message="errors.password_confirmation" />
@@ -83,7 +93,7 @@ const inputEmail = ref(props.email);
                 data-test="reset-password-button"
             >
                 <Spinner v-if="processing" />
-                Reset password
+                Guardar contraseña
             </Button>
         </div>
     </Form>

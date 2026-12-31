@@ -34,7 +34,7 @@ class UsuarioPolicy
     /**
      * Determinar si el usuario puede actualizar el usuario indicado.
      *
-     * Solo un administrador puede modificar a otro administrador.
+     * Solo puede modificarse una cuenta que no tenga más privilegios que los propios.
      */
     public function update(Usuario $usuario, Usuario $objetivo): bool
     {
@@ -44,8 +44,8 @@ class UsuarioPolicy
     /**
      * Determinar si el usuario puede dar de baja la cuenta indicada.
      *
-     * Solo un administrador puede dar de baja a otro administrador y nadie puede darse de baja
-     * a sí mismo desde este módulo.
+     * Aplica la misma jerarquía que la edición y nadie puede darse de baja a sí mismo desde
+     * este módulo.
      */
     public function delete(Usuario $usuario, Usuario $objetivo): bool
     {
@@ -75,9 +75,17 @@ class UsuarioPolicy
 
     /**
      * Determinar si el usuario tiene igual o mayor jerarquía que el usuario objetivo.
+     *
+     * Quien no es administrador solo gestiona cuentas cuyos permisos también tiene; de lo contrario
+     * podría cambiar la contraseña de una cuenta con más privilegios y entrar con ella.
      */
     protected function puedeGestionar(Usuario $usuario, Usuario $objetivo): bool
     {
-        return ! $objetivo->esAdministrador() || $usuario->esAdministrador();
+        if ($usuario->esAdministrador() || $usuario->is($objetivo)) {
+            return true;
+        }
+
+        return ! $objetivo->esAdministrador()
+            && array_diff($objetivo->rol->permisos, $usuario->rol->permisos) === [];
     }
 }

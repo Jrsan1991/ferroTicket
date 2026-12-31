@@ -42,6 +42,10 @@ class HandleInertiaRequests extends Middleware
                 'user' => $request->user()?->loadMissing('rol'),
             ],
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
+            'privacidad' => fn (): array => [
+                'version' => config('lopdp.version'),
+                'consentimientoPendiente' => $request->user() !== null && ! $request->user()->haAceptadoPolitica(),
+            ],
         ];
     }
 }

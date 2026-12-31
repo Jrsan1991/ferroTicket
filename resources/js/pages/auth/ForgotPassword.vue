@@ -11,8 +11,8 @@ import { email } from '@/routes/password';
 
 defineOptions({
     layout: {
-        title: 'Forgot password',
-        description: 'Enter your email to receive a password reset link',
+        title: 'Recuperar contraseña',
+        description: 'Te enviaremos un enlace para crear una nueva',
     },
 });
 
@@ -22,11 +22,12 @@ defineProps<{
 </script>
 
 <template>
-    <Head title="Forgot password" />
+    <Head title="Recuperar contraseña" />
 
     <div
         v-if="status"
-        class="mb-4 text-center text-sm font-medium text-green-600"
+        role="status"
+        class="mb-4 text-center text-sm font-medium text-green-700 dark:text-green-400"
     >
         {{ status }}
     </div>
@@ -34,14 +35,16 @@ defineProps<{
     <div class="space-y-6">
         <Form v-bind="email.form()" v-slot="{ errors, processing }">
             <div class="grid gap-2">
-                <Label for="email">Email address</Label>
+                <Label for="email">Correo electrónico</Label>
                 <Input
                     id="email"
                     type="email"
                     name="email"
-                    autocomplete="off"
+                    required
+                    autocomplete="email"
                     v-focus
-                    placeholder="email@example.com"
+                    placeholder="nombre@ejemplo.com"
+                    :aria-invalid="errors.email ? true : undefined"
                 />
                 <InputError :message="errors.email" />
             </div>
@@ -53,14 +56,14 @@ defineProps<{
                     data-test="email-password-reset-link-button"
                 >
                     <Spinner v-if="processing" />
-                    Email password reset link
+                    Enviar enlace de recuperación
                 </Button>
             </div>
         </Form>
 
         <div class="space-x-1 text-center text-sm text-muted-foreground">
-            <span>Or, return to</span>
-            <TextLink :href="login()">log in</TextLink>
+            <span>¿La recordaste?</span>
+            <TextLink :href="login()">Inicia sesión</TextLink>
         </div>
     </div>
 </template>

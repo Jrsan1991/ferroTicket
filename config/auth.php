@@ -41,6 +41,8 @@ return [
         'web' => [
             'driver' => 'session',
             'provider' => 'usuarios',
+            // Duración máxima en minutos de la cookie "Recordarme" (14 días).
+            'remember' => (int) env('AUTH_REMEMBER_MINUTES', 20160),
         ],
     ],
 
@@ -95,8 +97,8 @@ return [
     'passwords' => [
         'usuarios' => [
             'provider' => 'usuarios',
-            'table' => env('AUTH_PASSWORD_RESET_TOKEN_TABLE', 'password_reset_tokens'),
-            'expire' => 60,
+            'table' => env('AUTH_PASSWORD_RESET_TOKEN_TABLE', 'tokens_recuperacion'),
+            'expire' => 15,
             'throttle' => 60,
         ],
     ],
@@ -113,5 +115,37 @@ return [
     */
 
     'password_timeout' => env('AUTH_PASSWORD_TIMEOUT', 10800),
+
+    /*
+    |--------------------------------------------------------------------------
+    | Segundo factor para accesos administrativos
+    |--------------------------------------------------------------------------
+    |
+    | Los roles indicados deben confirmar un código enviado por correo antes de usar la
+    | aplicación, salvo que ya hayan superado una app autenticadora o una passkey.
+    |
+    */
+
+    'mfa' => [
+        'activo' => env('MFA_ACTIVO', true),
+        'tipos_rol' => ['Administrador', 'Seguridad'],
+        'expira_minutos' => 10,
+        'reenvio_segundos' => 60,
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Bloqueo por intentos fallidos
+    |--------------------------------------------------------------------------
+    |
+    | Tras esta cantidad de fallos consecutivos el correo queda bloqueado el tiempo indicado.
+    | Restablecer la contraseña levanta el bloqueo.
+    |
+    */
+
+    'bloqueo' => [
+        'intentos' => 5,
+        'minutos' => 15,
+    ],
 
 ];

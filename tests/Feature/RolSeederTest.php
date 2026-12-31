@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\AtractivoTuristico;
+use App\Models\Permiso;
 use App\Models\Rol;
 use App\Models\RutaFerroviaria;
 use App\Models\Usuario;
@@ -11,8 +12,8 @@ test('rol seeder creates the base roles', function () {
     $this->seed(RolSeeder::class);
 
     expect(Rol::pluck('nombre')->all())->toEqualCanonicalizing([
-        'Turista', 'Administrador', 'Operador', 'Seguridad', 'Boleteria', 'Control',
-    ]);
+        'Turista', 'Administrador', 'Operador', 'Seguridad', 'Boleteria', 'Control', 'Gestor', 'Financiero',
+    ])->and(Permiso::pluck('clave')->all())->toEqualCanonicalizing(Rol::PERMISOS_DISPONIBLES);
 });
 
 test('rol seeder lets the operator manage trips', function () {
@@ -50,5 +51,6 @@ test('rol seeder can run more than once without duplicating roles', function () 
     $this->seed(RolSeeder::class);
     $this->seed(RolSeeder::class);
 
-    expect(Rol::count())->toBe(6);
+    expect(Rol::count())->toBe(8)
+        ->and(Permiso::count())->toBe(count(Rol::PERMISOS_DISPONIBLES));
 });
