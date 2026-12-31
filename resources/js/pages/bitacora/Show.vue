@@ -9,12 +9,7 @@ import {
 import Heading from '@/components/Heading.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import {
-    Card,
-    CardContent,
-    CardHeader,
-    CardTitle,
-} from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import type { BreadcrumbItem, RegistroBitacora } from '@/types';
 
 type Props = {
@@ -112,8 +107,9 @@ function formatearValores(valores: Record<string, unknown> | null): string {
                     <pre
                         class="max-h-96 overflow-auto rounded-md bg-muted p-3 text-xs"
                         data-test="valores-anteriores"
-                        >{{ formatearValores(registro.valores_anteriores) }}</pre
-                    >
+                        >{{
+                            formatearValores(registro.valores_anteriores)
+                        }}</pre>
                 </CardContent>
             </Card>
 
@@ -125,8 +121,7 @@ function formatearValores(valores: Record<string, unknown> | null): string {
                     <pre
                         class="max-h-96 overflow-auto rounded-md bg-muted p-3 text-xs"
                         data-test="valores-nuevos"
-                        >{{ formatearValores(registro.valores_nuevos) }}</pre
-                    >
+                        >{{ formatearValores(registro.valores_nuevos) }}</pre>
                 </CardContent>
             </Card>
         </div>

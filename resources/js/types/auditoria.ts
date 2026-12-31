@@ -1,10 +1,6 @@
 // Tipos de dominio asociados a BitacoraAuditoria, ValidacionAbordaje y Pasajero.
 
-import type {
-    Boleto,
-    PasajeroResumen,
-    ValidacionAbordajeItem,
-} from './boleto';
+import type { Boleto, PasajeroResumen, ValidacionAbordajeItem } from './boleto';
 import type { Reserva } from './reserva';
 import type { UsuarioOpcion } from './ruta';
 

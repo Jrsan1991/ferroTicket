@@ -241,9 +241,7 @@ function confirmarEliminacion(): void {
             >
                 <CardHeader class="pb-2">
                     <div class="flex items-start justify-between gap-3">
-                        <CardTitle
-                            class="flex items-center gap-2 text-base"
-                        >
+                        <CardTitle class="flex items-center gap-2 text-base">
                             <BellRing
                                 v-if="!notificacion.leida"
                                 class="size-4 text-primary"
@@ -448,7 +446,9 @@ function confirmarEliminacion(): void {
                             "
                             data-test="guardar-notificacion"
                         >
-                            {{ formulario.processing ? 'Enviando...' : 'Enviar' }}
+                            {{
+                                formulario.processing ? 'Enviando...' : 'Enviar'
+                            }}
                         </Button>
                     </DialogFooter>
                 </form>

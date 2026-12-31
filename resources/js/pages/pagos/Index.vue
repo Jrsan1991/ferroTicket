@@ -1,13 +1,6 @@
 <script setup lang="ts">
 import { Head, Link, useForm } from '@inertiajs/vue3';
-import {
-    Check,
-    CreditCard,
-    Eye,
-    Plus,
-    Search,
-    X,
-} from '@lucide/vue';
+import { Check, CreditCard, Eye, Plus, Search, X } from '@lucide/vue';
 import { computed, ref, watch } from 'vue';
 import {
     index,
@@ -123,7 +116,8 @@ watch(
     () => formulario.id_reserva,
     () => {
         if (reservaSeleccionada.value) {
-            formulario.monto = reservaSeleccionada.value.saldo_pendiente.toFixed(2);
+            formulario.monto =
+                reservaSeleccionada.value.saldo_pendiente.toFixed(2);
         }
     },
 );
@@ -242,7 +236,9 @@ function resolver(): void {
                     class="flex flex-col justify-between gap-4 md:flex-row md:items-center"
                 >
                     <div>
-                        <CardTitle class="text-base">Listado de pagos</CardTitle>
+                        <CardTitle class="text-base"
+                            >Listado de pagos</CardTitle
+                        >
                         <CardDescription>
                             Mostrando {{ pagosFiltrados.length }} de
                             {{ pagos.length }} pagos

@@ -55,7 +55,11 @@ function filtrar(): void {
             entidad: entidad.value === TODOS ? undefined : entidad.value,
             id_usuario: usuario.value === TODOS ? undefined : usuario.value,
         },
-        { preserveState: true, preserveScroll: true, only: ['registros', 'filtros'] },
+        {
+            preserveState: true,
+            preserveScroll: true,
+            only: ['registros', 'filtros'],
+        },
     );
 }
 
@@ -191,7 +195,9 @@ function etiquetaEnlace(etiqueta: string): string {
                                 <td
                                     class="px-4 py-3 align-middle text-xs whitespace-nowrap text-muted-foreground"
                                 >
-                                    {{ formatearFechaHora(registro.created_at) }}
+                                    {{
+                                        formatearFechaHora(registro.created_at)
+                                    }}
                                 </td>
                                 <td class="px-4 py-3 align-middle">
                                     {{
@@ -220,7 +226,11 @@ function etiquetaEnlace(etiqueta: string): string {
                                     {{ registro.direccion_ip ?? '—' }}
                                 </td>
                                 <td class="px-4 py-3 text-right align-middle">
-                                    <Button variant="outline" size="sm" as-child>
+                                    <Button
+                                        variant="outline"
+                                        size="sm"
+                                        as-child
+                                    >
                                         <Link
                                             :href="show(registro.id_bitacora)"
                                             :data-test="`ver-registro-${registro.id_bitacora}`"

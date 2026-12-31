@@ -180,10 +180,15 @@ function guardar(): void {
 
     formulario
         .transform((datos) => {
-            const { acreditado_oficial: acreditado, id_usuario: responsable, ...base } = datos;
+            const {
+                acreditado_oficial: acreditado,
+                id_usuario: responsable,
+                ...base
+            } = datos;
             const resto = {
                 ...base,
-                id_usuario: responsable === SIN_RESPONSABLE ? null : responsable,
+                id_usuario:
+                    responsable === SIN_RESPONSABLE ? null : responsable,
             };
 
             // Solo se envía la acreditación si el usuario puede modificarla.
@@ -445,7 +450,9 @@ function confirmarEliminacion(): void {
                         </div>
 
                         <div class="grid gap-2 sm:col-span-2">
-                            <Label for="atractivo-responsable">Responsable</Label>
+                            <Label for="atractivo-responsable"
+                                >Responsable</Label
+                            >
 
                             <div
                                 v-if="responsableSeleccionado"
@@ -487,14 +494,18 @@ function confirmarEliminacion(): void {
                                         <button
                                             type="button"
                                             class="w-full px-3 py-2 text-left hover:bg-muted"
-                                            @click="seleccionarResponsable(usuario)"
+                                            @click="
+                                                seleccionarResponsable(usuario)
+                                            "
                                         >
                                             {{ usuario.apellido }}
                                             {{ usuario.nombre }}
                                         </button>
                                     </li>
                                     <li
-                                        v-if="sugerenciasResponsable.length === 0"
+                                        v-if="
+                                            sugerenciasResponsable.length === 0
+                                        "
                                         class="px-3 py-2 text-muted-foreground"
                                     >
                                         Sin coincidencias
@@ -502,7 +513,9 @@ function confirmarEliminacion(): void {
                                 </ul>
                             </template>
 
-                            <InputError :message="formulario.errors.id_usuario" />
+                            <InputError
+                                :message="formulario.errors.id_usuario"
+                            />
                         </div>
 
                         <div class="grid gap-2 sm:col-span-2">

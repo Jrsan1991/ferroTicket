@@ -258,7 +258,9 @@ function validar(): void {
                                     <Badge
                                         variant="outline"
                                         :class="
-                                            clasesResultado(validacion.resultado)
+                                            clasesResultado(
+                                                validacion.resultado,
+                                            )
                                         "
                                     >
                                         {{ validacion.resultado }}
@@ -274,9 +276,15 @@ function validar(): void {
                                     }}
                                 </td>
                                 <td class="px-4 py-3.5 text-right align-middle">
-                                    <Button variant="outline" size="sm" as-child>
+                                    <Button
+                                        variant="outline"
+                                        size="sm"
+                                        as-child
+                                    >
                                         <Link
-                                            :href="show(validacion.id_validacion)"
+                                            :href="
+                                                show(validacion.id_validacion)
+                                            "
                                             prefetch
                                             :data-test="`ver-validacion-${validacion.id_validacion}`"
                                         >

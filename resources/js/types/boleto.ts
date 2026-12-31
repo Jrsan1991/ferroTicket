@@ -89,4 +89,3 @@ export type Boleto = {
     reserva?: ReservaResumen;
     validaciones?: ValidacionAbordajeItem[];
 };
-

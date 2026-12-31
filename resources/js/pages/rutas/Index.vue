@@ -189,7 +189,9 @@ function confirmarEliminacion(): void {
                     class="flex flex-col justify-between gap-4 md:flex-row md:items-center"
                 >
                     <div>
-                        <CardTitle class="text-base">Listado de rutas</CardTitle>
+                        <CardTitle class="text-base"
+                            >Listado de rutas</CardTitle
+                        >
                         <CardDescription>
                             Mostrando {{ rutasFiltradas.length }} de
                             {{ rutas.length }} rutas
@@ -367,7 +369,9 @@ function confirmarEliminacion(): void {
                         </div>
 
                         <div class="grid gap-2">
-                            <Label for="ruta-origen">Estación de origen *</Label>
+                            <Label for="ruta-origen"
+                                >Estación de origen *</Label
+                            >
                             <Input
                                 id="ruta-origen"
                                 v-model="formulario.estacion_origen"

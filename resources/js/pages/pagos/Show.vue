@@ -12,12 +12,7 @@ import Heading from '@/components/Heading.vue';
 import InputError from '@/components/InputError.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import {
-    Card,
-    CardContent,
-    CardHeader,
-    CardTitle,
-} from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import type { BreadcrumbItem, PagoDetalle } from '@/types';
 
 type Props = {
@@ -157,9 +152,7 @@ function formatearFechaHora(fecha: string | null): string {
                         <Check class="size-4" />
                         <span>Aprobar</span>
                     </Button>
-                    <InputError
-                        :message="errors.id_reserva ?? errors.monto"
-                    />
+                    <InputError :message="errors.id_reserva ?? errors.monto" />
                 </Form>
                 <Form
                     v-bind="update.form.put(pago.id_pago)"

@@ -4,7 +4,11 @@ import type { RutaFerroviariaResumen, ViajeResumen } from './boleto';
 
 export type EstadoRuta = 'Activa' | 'Inactiva';
 
-export type EstadoViaje = 'Programado' | 'En curso' | 'Finalizado' | 'Cancelado';
+export type EstadoViaje =
+    | 'Programado'
+    | 'En curso'
+    | 'Finalizado'
+    | 'Cancelado';
 
 export type AtractivoResumen = {
     id_atractivo: number;
@@ -23,7 +27,11 @@ export type RutaDetalle = Omit<RutaFerroviariaResumen, 'estado_ruta'> & {
 
 export type RutaOpcion = Pick<
     RutaFerroviariaResumen,
-    'id_ruta' | 'codigo_ruta' | 'nombre' | 'estacion_origen' | 'estacion_destino'
+    | 'id_ruta'
+    | 'codigo_ruta'
+    | 'nombre'
+    | 'estacion_origen'
+    | 'estacion_destino'
 >;
 
 export type ViajeDetalle = Omit<ViajeResumen, 'estado_viaje'> & {

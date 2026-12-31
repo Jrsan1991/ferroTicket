@@ -2,10 +2,7 @@
 import { Head, Link } from '@inertiajs/vue3';
 import { Eye, Search, Users } from '@lucide/vue';
 import { computed, ref } from 'vue';
-import {
-    index,
-    show,
-} from '@/actions/App/Http/Controllers/PasajeroController';
+import { index, show } from '@/actions/App/Http/Controllers/PasajeroController';
 import Heading from '@/components/Heading.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -134,8 +131,11 @@ const pasajerosFiltrados = computed(() => {
                                 class="transition-colors hover:bg-muted/30"
                                 :data-test="`fila-pasajero-${pasajero.id_pasajero}`"
                             >
-                                <td class="px-4 py-3.5 align-middle font-medium">
-                                    {{ pasajero.apellido }} {{ pasajero.nombre }}
+                                <td
+                                    class="px-4 py-3.5 align-middle font-medium"
+                                >
+                                    {{ pasajero.apellido }}
+                                    {{ pasajero.nombre }}
                                 </td>
                                 <td class="px-4 py-3.5 align-middle">
                                     {{ pasajero.identificacion }}
@@ -151,7 +151,11 @@ const pasajerosFiltrados = computed(() => {
                                     {{ pasajero.reserva?.codigo_reserva }}
                                 </td>
                                 <td class="px-4 py-3.5 text-right align-middle">
-                                    <Button variant="outline" size="sm" as-child>
+                                    <Button
+                                        variant="outline"
+                                        size="sm"
+                                        as-child
+                                    >
                                         <Link
                                             :href="show(pasajero.id_pasajero)"
                                             prefetch

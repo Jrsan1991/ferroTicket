@@ -69,7 +69,9 @@ const reservasFiltradas = computed(() => {
         return [
             reserva.codigo_reserva,
             reserva.usuario?.name ?? '',
-            ruta ? `${ruta.nombre} ${ruta.estacion_origen} ${ruta.estacion_destino}` : '',
+            ruta
+                ? `${ruta.nombre} ${ruta.estacion_origen} ${ruta.estacion_destino}`
+                : '',
         ].some((campo) => campo.toLowerCase().includes(termino));
     });
 });
@@ -341,7 +343,11 @@ function limpiarFiltros(): void {
                                 </td>
 
                                 <td class="px-4 py-3.5 text-right align-middle">
-                                    <Button variant="outline" size="sm" as-child>
+                                    <Button
+                                        variant="outline"
+                                        size="sm"
+                                        as-child
+                                    >
                                         <Link
                                             :href="show(reserva.id_reserva)"
                                             prefetch

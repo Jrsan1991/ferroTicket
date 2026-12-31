@@ -191,7 +191,9 @@ function confirmarEliminacion(): void {
                     class="flex flex-col justify-between gap-4 md:flex-row md:items-center"
                 >
                     <div>
-                        <CardTitle class="text-base">Listado de roles</CardTitle>
+                        <CardTitle class="text-base"
+                            >Listado de roles</CardTitle
+                        >
                         <CardDescription>
                             Mostrando {{ rolesFiltrados.length }} de
                             {{ roles.length }} roles
@@ -450,7 +452,11 @@ function confirmarEliminacion(): void {
                             :disabled="formulario.processing"
                             data-test="guardar-rol"
                         >
-                            {{ formulario.processing ? 'Guardando...' : 'Guardar' }}
+                            {{
+                                formulario.processing
+                                    ? 'Guardando...'
+                                    : 'Guardar'
+                            }}
                         </Button>
                     </DialogFooter>
                 </form>

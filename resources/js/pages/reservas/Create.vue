@@ -175,7 +175,9 @@ function guardar(): void {
                             >
                                 {{ viaje.ruta.estacion_origen }} →
                                 {{ viaje.ruta.estacion_destino }} ·
-                                {{ formatearFechaHora(viaje.fecha_hora_salida) }}
+                                {{
+                                    formatearFechaHora(viaje.fecha_hora_salida)
+                                }}
                                 · {{ viaje.asientos_disponibles }} asientos
                             </SelectItem>
                         </SelectContent>
@@ -205,7 +207,9 @@ function guardar(): void {
                         class="grid gap-4 rounded-lg border p-4 sm:grid-cols-2"
                         :data-test="`pasajero-${indice}`"
                     >
-                        <div class="flex items-center justify-between sm:col-span-2">
+                        <div
+                            class="flex items-center justify-between sm:col-span-2"
+                        >
                             <span class="text-sm font-medium">
                                 Pasajero {{ indice + 1 }}
                             </span>
@@ -229,18 +233,24 @@ function guardar(): void {
                                 required
                                 maxlength="60"
                             />
-                            <InputError :message="errorPasajero(indice, 'nombre')" />
+                            <InputError
+                                :message="errorPasajero(indice, 'nombre')"
+                            />
                         </div>
 
                         <div class="grid gap-2">
-                            <Label :for="`apellido-${indice}`">Apellido *</Label>
+                            <Label :for="`apellido-${indice}`"
+                                >Apellido *</Label
+                            >
                             <Input
                                 :id="`apellido-${indice}`"
                                 v-model="pasajero.apellido"
                                 required
                                 maxlength="60"
                             />
-                            <InputError :message="errorPasajero(indice, 'apellido')" />
+                            <InputError
+                                :message="errorPasajero(indice, 'apellido')"
+                            />
                         </div>
 
                         <div class="grid gap-2">
@@ -254,7 +264,9 @@ function guardar(): void {
                                 maxlength="20"
                             />
                             <InputError
-                                :message="errorPasajero(indice, 'identificacion')"
+                                :message="
+                                    errorPasajero(indice, 'identificacion')
+                                "
                             />
                         </div>
 
@@ -268,7 +280,9 @@ function guardar(): void {
                                 type="date"
                             />
                             <InputError
-                                :message="errorPasajero(indice, 'fecha_nacimiento')"
+                                :message="
+                                    errorPasajero(indice, 'fecha_nacimiento')
+                                "
                             />
                         </div>
 
@@ -289,7 +303,9 @@ function guardar(): void {
                                 </SelectContent>
                             </Select>
                             <InputError
-                                :message="errorPasajero(indice, 'tipo_pasajero')"
+                                :message="
+                                    errorPasajero(indice, 'tipo_pasajero')
+                                "
                             />
                         </div>
                     </div>
@@ -300,7 +316,9 @@ function guardar(): void {
                         type="button"
                         variant="outline"
                         size="sm"
-                        :disabled="formulario.pasajeros.length >= limitePasajeros"
+                        :disabled="
+                            formulario.pasajeros.length >= limitePasajeros
+                        "
                         data-test="agregar-pasajero"
                         @click="agregarPasajero"
                     >
@@ -316,7 +334,11 @@ function guardar(): void {
                     :disabled="formulario.processing || !formulario.id_viaje"
                     data-test="crear-reserva"
                 >
-                    {{ formulario.processing ? 'Reservando...' : 'Crear reserva' }}
+                    {{
+                        formulario.processing
+                            ? 'Reservando...'
+                            : 'Crear reserva'
+                    }}
                 </Button>
             </div>
         </form>

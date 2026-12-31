@@ -151,13 +151,13 @@ describe('update', function () {
     });
 
     it('returns 403 without the atractivos.editar permission', function () {
-        $atractivo = AtractivoTuristico::factory()->create();
+        $atractivo = AtractivoTuristico::factory()->create(['categoria' => 'Naturaleza']);
 
         $this->actingAs(Usuario::factory()->create())
             ->patchJson(route('atractivos.update', $atractivo), ['categoria' => 'Artesanía'])
             ->assertForbidden();
 
-        expect($atractivo->fresh()->categoria)->not->toBe('Artesanía');
+        expect($atractivo->fresh()->categoria)->toBe('Naturaleza');
     });
 });
 

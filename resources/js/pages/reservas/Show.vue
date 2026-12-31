@@ -167,7 +167,9 @@ function formatearFechaHora(fecha: string | null | undefined): string {
                     </div>
                     <div class="flex items-center justify-between">
                         <span class="text-muted-foreground">Creada</span>
-                        <span>{{ formatearFechaHora(reserva.created_at) }}</span>
+                        <span>{{
+                            formatearFechaHora(reserva.created_at)
+                        }}</span>
                     </div>
                     <div
                         v-if="
@@ -190,7 +192,10 @@ function formatearFechaHora(fecha: string | null | undefined): string {
                         Viaje
                     </CardTitle>
                 </CardHeader>
-                <CardContent v-if="ruta && reserva.viaje" class="space-y-3 text-sm">
+                <CardContent
+                    v-if="ruta && reserva.viaje"
+                    class="space-y-3 text-sm"
+                >
                     <div class="font-medium">
                         {{ ruta.estacion_origen }} → {{ ruta.estacion_destino }}
                     </div>
@@ -231,19 +236,26 @@ function formatearFechaHora(fecha: string | null | undefined): string {
                         </tr>
                     </thead>
                     <tbody class="divide-y">
-                        <tr v-for="pasajero in pasajeros" :key="pasajero.id_pasajero">
+                        <tr
+                            v-for="pasajero in pasajeros"
+                            :key="pasajero.id_pasajero"
+                        >
                             <td class="px-4 py-3">
                                 <div class="font-medium">
-                                    {{ pasajero.nombre }} {{ pasajero.apellido }}
+                                    {{ pasajero.nombre }}
+                                    {{ pasajero.apellido }}
                                 </div>
                                 <div class="text-xs text-muted-foreground">
                                     {{ pasajero.identificacion }}
                                 </div>
                             </td>
-                            <td class="px-4 py-3">{{ pasajero.tipo_pasajero }}</td>
+                            <td class="px-4 py-3">
+                                {{ pasajero.tipo_pasajero }}
+                            </td>
                             <template
                                 v-for="boleto in boletos.filter(
-                                    (b) => b.id_pasajero === pasajero.id_pasajero,
+                                    (b) =>
+                                        b.id_pasajero === pasajero.id_pasajero,
                                 )"
                                 :key="boleto.id_boleto"
                             >
@@ -254,7 +266,9 @@ function formatearFechaHora(fecha: string | null | undefined): string {
                                     >
                                         {{ boleto.codigo_boleto }}
                                     </Link>
-                                    <span class="ml-2 text-xs text-muted-foreground">
+                                    <span
+                                        class="ml-2 text-xs text-muted-foreground"
+                                    >
                                         {{ boleto.estado_boleto }}
                                     </span>
                                 </td>
@@ -273,7 +287,10 @@ function formatearFechaHora(fecha: string | null | undefined): string {
                 <CardTitle class="text-base">Pagos</CardTitle>
             </CardHeader>
             <CardContent>
-                <p v-if="pagos.length === 0" class="text-sm text-muted-foreground">
+                <p
+                    v-if="pagos.length === 0"
+                    class="text-sm text-muted-foreground"
+                >
                     Aún no se han registrado pagos para esta reserva.
                 </p>
                 <ul v-else class="divide-y text-sm">
@@ -287,7 +304,9 @@ function formatearFechaHora(fecha: string | null | undefined): string {
                             {{ formatearFechaHora(pago.fecha_pago) }}
                         </span>
                         <span class="flex items-center gap-3">
-                            <Badge variant="secondary">{{ pago.estado_pago }}</Badge>
+                            <Badge variant="secondary">{{
+                                pago.estado_pago
+                            }}</Badge>
                             <span class="font-medium">{{
                                 formatearMoneda(pago.monto)
                             }}</span>
@@ -307,13 +326,19 @@ function formatearFechaHora(fecha: string | null | undefined): string {
                     @success="dialogoCancelarAbierto = false"
                     v-slot="{ processing }"
                 >
-                    <input type="hidden" name="estado_reserva" value="Cancelada" />
+                    <input
+                        type="hidden"
+                        name="estado_reserva"
+                        value="Cancelada"
+                    />
 
                     <DialogHeader class="space-y-3">
                         <DialogTitle>¿Cancelar esta reserva?</DialogTitle>
                         <DialogDescription>
                             Se anularán los boletos de la reserva
-                            <span class="font-mono font-semibold text-foreground">
+                            <span
+                                class="font-mono font-semibold text-foreground"
+                            >
                                 {{ reserva.codigo_reserva }}
                             </span>
                             y se liberarán sus asientos en el viaje.
@@ -332,7 +357,11 @@ function formatearFechaHora(fecha: string | null | undefined): string {
                             :disabled="processing"
                             data-test="confirmar-cancelar-reserva"
                         >
-                            {{ processing ? 'Cancelando...' : 'Confirmar cancelación' }}
+                            {{
+                                processing
+                                    ? 'Cancelando...'
+                                    : 'Confirmar cancelación'
+                            }}
                         </Button>
                     </DialogFooter>
                 </Form>

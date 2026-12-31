@@ -8,12 +8,7 @@ import { index, show } from '@/actions/App/Http/Controllers/ViajeController';
 import Heading from '@/components/Heading.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import {
-    Card,
-    CardContent,
-    CardHeader,
-    CardTitle,
-} from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import type { BreadcrumbItem, ViajeDetalle } from '@/types';
 
 type Props = {

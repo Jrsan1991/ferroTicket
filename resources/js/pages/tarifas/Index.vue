@@ -88,8 +88,8 @@ const tarifasFiltradas = computed(() => {
             return true;
         }
 
-        return [tarifa.tipo_pasajero, tarifa.ruta?.nombre ?? ''].some(
-            (campo) => campo.toLowerCase().includes(termino),
+        return [tarifa.tipo_pasajero, tarifa.ruta?.nombre ?? ''].some((campo) =>
+            campo.toLowerCase().includes(termino),
         );
     });
 });
@@ -350,7 +350,11 @@ function confirmarEliminacion(): void {
                                                 : 'border-zinc-200 bg-zinc-50 text-zinc-600 dark:border-zinc-500/30 dark:bg-zinc-500/10 dark:text-zinc-300'
                                         "
                                     >
-                                        {{ tarifa.activa ? 'Activa' : 'Inactiva' }}
+                                        {{
+                                            tarifa.activa
+                                                ? 'Activa'
+                                                : 'Inactiva'
+                                        }}
                                     </Badge>
                                 </td>
                                 <td
@@ -375,7 +379,9 @@ function confirmarEliminacion(): void {
                                             variant="destructive"
                                             size="sm"
                                             :data-test="`eliminar-tarifa-${tarifa.id_tarifa}`"
-                                            @click="solicitarEliminacion(tarifa)"
+                                            @click="
+                                                solicitarEliminacion(tarifa)
+                                            "
                                         >
                                             <Trash2 class="size-3.5" />
                                             <span>Eliminar</span>

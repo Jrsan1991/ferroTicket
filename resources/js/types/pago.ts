@@ -35,4 +35,3 @@ export type PermisosPagos = {
 export type TarifaDetalle = TarifaResumen & {
     ruta?: RutaOpcion;
 };
-

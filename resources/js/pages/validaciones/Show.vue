@@ -10,12 +10,7 @@ import {
 import Heading from '@/components/Heading.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import {
-    Card,
-    CardContent,
-    CardHeader,
-    CardTitle,
-} from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import type { BreadcrumbItem, ValidacionDetalle } from '@/types';
 
 type Props = {
@@ -74,7 +69,9 @@ function formatearFechaHora(fecha: string): string {
             <CardContent class="grid gap-3 text-sm sm:grid-cols-2">
                 <div class="flex justify-between">
                     <span class="text-muted-foreground">Resultado</span>
-                    <Badge variant="secondary">{{ validacion.resultado }}</Badge>
+                    <Badge variant="secondary">{{
+                        validacion.resultado
+                    }}</Badge>
                 </div>
                 <div class="flex justify-between">
                     <span class="text-muted-foreground">Validado por</span>
@@ -108,9 +105,14 @@ function formatearFechaHora(fecha: string): string {
                 >
                     <span class="text-muted-foreground">Viaje</span>
                     <span>
-                        {{ validacion.boleto.reserva.viaje.ruta.estacion_origen }}
+                        {{
+                            validacion.boleto.reserva.viaje.ruta.estacion_origen
+                        }}
                         →
-                        {{ validacion.boleto.reserva.viaje.ruta.estacion_destino }}
+                        {{
+                            validacion.boleto.reserva.viaje.ruta
+                                .estacion_destino
+                        }}
                     </span>
                 </div>
                 <div v-if="validacion.observacion" class="sm:col-span-2">

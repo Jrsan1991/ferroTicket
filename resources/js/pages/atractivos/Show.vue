@@ -10,12 +10,7 @@ import { show as mostrarRuta } from '@/actions/App/Http/Controllers/RutaFerrovia
 import Heading from '@/components/Heading.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import {
-    Card,
-    CardContent,
-    CardHeader,
-    CardTitle,
-} from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import type { AtractivoDetalle, BreadcrumbItem } from '@/types';
 
 type Props = {
@@ -63,7 +58,10 @@ watchEffect(() => {
             <CardHeader>
                 <CardTitle class="flex items-center gap-2 text-base">
                     Detalle
-                    <Badge v-if="atractivo.acreditado_oficial" variant="secondary">
+                    <Badge
+                        v-if="atractivo.acreditado_oficial"
+                        variant="secondary"
+                    >
                         <BadgeCheck class="size-3.5" />
                         Acreditado oficialmente
                     </Badge>
@@ -71,11 +69,20 @@ watchEffect(() => {
             </CardHeader>
             <CardContent class="space-y-4 text-sm">
                 <p class="whitespace-pre-line">{{ atractivo.descripcion }}</p>
-                <div v-if="atractivo.usuario" class="flex justify-between border-t pt-3">
+                <div
+                    v-if="atractivo.usuario"
+                    class="flex justify-between border-t pt-3"
+                >
                     <span class="text-muted-foreground">Responsable</span>
-                    <span>{{ atractivo.usuario.nombre }} {{ atractivo.usuario.apellido }}</span>
+                    <span
+                        >{{ atractivo.usuario.nombre }}
+                        {{ atractivo.usuario.apellido }}</span
+                    >
                 </div>
-                <div v-if="atractivo.ruta" class="flex justify-between border-t pt-3">
+                <div
+                    v-if="atractivo.ruta"
+                    class="flex justify-between border-t pt-3"
+                >
                     <span class="text-muted-foreground">Ruta</span>
                     <Link
                         :href="mostrarRuta(atractivo.ruta.id_ruta)"
