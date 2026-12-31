@@ -1,0 +1,92 @@
+// Tipos de dominio asociados al modelo Boleto y sus relaciones cargadas.
+
+export type EstadoBoleto = 'Pendiente' | 'Emitido' | 'Usado' | 'Anulado';
+
+export type RutaFerroviariaResumen = {
+    id_ruta: number;
+    codigo_ruta: string;
+    nombre: string;
+    estacion_origen: string;
+    estacion_destino: string;
+    paradas_intermedias: string | null;
+    distancia_km: number;
+    estado_ruta: string;
+};
+
+export type ViajeResumen = {
+    id_viaje: number;
+    id_ruta: number;
+    fecha_hora_salida: string;
+    fecha_hora_llegada: string | null;
+    capacidad_total: number;
+    asientos_disponibles: number;
+    precio_base: string;
+    estado_viaje: string;
+    ruta?: RutaFerroviariaResumen;
+};
+
+export type ReservaResumen = {
+    id_reserva: number;
+    id_usuario: number;
+    id_viaje: number;
+    codigo_reserva: string;
+    cantidad_pasajeros: number;
+    monto_total: string;
+    estado_reserva: string;
+    fecha_expiracion: string | null;
+    viaje?: ViajeResumen;
+};
+
+export type PasajeroResumen = {
+    id_pasajero: number;
+    id_reserva: number;
+    nombre: string;
+    apellido: string;
+    identificacion: string;
+    fecha_nacimiento: string | null;
+    tipo_pasajero: string;
+};
+
+export type TarifaResumen = {
+    id_tarifa: number;
+    id_ruta: number;
+    tipo_pasajero: string;
+    precio: string;
+    fecha_inicio_vigencia: string;
+    fecha_fin_vigencia: string | null;
+    activa: boolean;
+};
+
+export type ValidacionAbordajeItem = {
+    id_validacion: number;
+    id_boleto: number;
+    id_usuario: number | null;
+    estacion: string;
+    resultado: string;
+    observacion: string | null;
+    fecha_hora_validacion: string;
+    usuario?: {
+        id_usuario: number;
+        nombre: string;
+        apellido: string;
+        name: string;
+    } | null;
+};
+
+export type Boleto = {
+    id_boleto: number;
+    id_reserva: number;
+    id_pasajero: number;
+    id_tarifa: number;
+    codigo_boleto: string;
+    precio: string;
+    estado_boleto: EstadoBoleto;
+    fecha_emision: string | null;
+    created_at: string;
+    updated_at: string;
+    pasajero?: PasajeroResumen;
+    tarifa?: TarifaResumen;
+    reserva?: ReservaResumen;
+    validaciones?: ValidacionAbordajeItem[];
+};
+

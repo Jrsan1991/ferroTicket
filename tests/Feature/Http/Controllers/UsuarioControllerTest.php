@@ -4,6 +4,7 @@ use App\Models\Reserva;
 use App\Models\Rol;
 use App\Models\Usuario;
 use Illuminate\Support\Facades\Hash;
+use Inertia\Testing\AssertableInertia;
 
 /**
  * @return array<string, mixed>
@@ -291,5 +292,83 @@ describe('destroy', function () {
             ->assertForbidden();
 
         $this->assertModelExists($usuario);
+    });
+});
+
+describe('inertia views', function () {
+    it('renders the usuarios/Index page for authorized users', function () {
+        $usuario = Usuario::factory()->conPermisos(['usuarios.ver'])->create();
+
+        $this->actingAs($usuario)
+            ->get(route('usuarios.index'))
+            ->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->component('usuarios/Index')
+                ->has('usuarios', 1)
+                ->where('usuarios.0.id_usuario', $usuario->id_usuario)
+                ->where('permisos.crear', false));
+    });
+
+    it('renders usuarios/Create hiding administrator roles from non-administrators', function () {
+        Rol::factory()->administrador()->create();
+        $rolOperativo = Rol::factory()->create(['nombre' => 'Operador', 'tipo_rol' => 'Operador']);
+        $creador = Usuario::factory()->conPermisos(['usuarios.crear'])->create();
+
+        $this->actingAs($creador)
+            ->get(route('usuarios.create'))
+            ->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->component('usuarios/Create')
+                ->where('roles', fn ($roles) => collect($roles)->contains('id_rol', $rolOperativo->id_rol)
+                    && ! collect($roles)->contains('tipo_rol', 'Administrador')));
+    });
+
+    it('renders usuarios/Show and usuarios/Edit for an administrator', function () {
+        $admin = Usuario::factory()->administrador()->create();
+        $objetivo = Usuario::factory()->create();
+
+        $this->actingAs($admin)
+            ->get(route('usuarios.show', $objetivo))
+            ->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->component('usuarios/Show')
+                ->where('usuario.id_usuario', $objetivo->id_usuario)
+                ->where('puedeEditar', true)
+                ->where('puedeEliminar', true));
+
+        $this->actingAs($admin)
+            ->get(route('usuarios.edit', $objetivo))
+            ->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->component('usuarios/Edit')
+                ->where('usuario.id_usuario', $objetivo->id_usuario));
+    });
+
+    it('redirects to usuarios.show after creating and updating via browser forms', function () {
+        $admin = Usuario::factory()->administrador()->create();
+        $datos = datosUsuarioValidos();
+
+        $this->actingAs($admin)
+            ->post(route('usuarios.store'), $datos)
+            ->assertRedirect();
+
+        $creado = Usuario::where('email', 'ana@example.com')->sole();
+
+        $this->actingAs($admin)
+            ->patch(route('usuarios.update', $creado), ['nombre' => 'Mariana'])
+            ->assertRedirect(route('usuarios.show', $creado));
+
+        expect($creado->fresh()->nombre)->toBe('Mariana');
+    });
+
+    it('redirects to usuarios.index after deleting via browser form', function () {
+        $admin = Usuario::factory()->administrador()->create();
+        $objetivo = Usuario::factory()->create();
+
+        $this->actingAs($admin)
+            ->delete(route('usuarios.destroy', $objetivo))
+            ->assertRedirect(route('usuarios.index'));
+
+        $this->assertModelMissing($objetivo);
     });
 });

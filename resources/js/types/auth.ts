@@ -1,3 +1,5 @@
+import type { RolResumen } from './usuario';
+
 export type User = {
     id_usuario: number;
     id_rol: number;
@@ -12,6 +14,7 @@ export type User = {
     two_factor_enabled?: boolean;
     created_at: string;
     updated_at: string;
+    rol?: RolResumen;
     [key: string]: unknown;
 };
 

@@ -6,9 +6,13 @@ use App\Concerns\PasswordValidationRules;
 use App\Concerns\ProfileValidationRules;
 use App\Models\Rol;
 use App\Models\Usuario;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Inertia\Inertia;
+use Inertia\Response as InertiaResponse;
 
 class UsuarioController extends Controller
 {
@@ -17,27 +21,83 @@ class UsuarioController extends Controller
     /**
      * Muestra un listado de los usuarios.
      */
-    public function index(): JsonResponse
+    public function index(Request $request): JsonResponse|InertiaResponse
     {
         Gate::authorize('viewAny', Usuario::class);
 
-        return response()->json(Usuario::with('rol')->get());
+        if ($request->expectsJson()) {
+            return response()->json(Usuario::with('rol')->get());
+        }
+
+        $autenticado = $request->user();
+
+        return Inertia::render('usuarios/Index', [
+            'usuarios' => Usuario::with('rol')
+                ->withCount('reservas')
+                ->latest('id_usuario')
+                ->get(),
+            'roles' => Rol::query()
+                ->orderBy('nombre')
+                ->get(['id_rol', 'nombre', 'tipo_rol']),
+            'permisos' => [
+                'crear' => $autenticado->can('create', Usuario::class),
+                'editar' => $autenticado->tienePermiso('usuarios.editar'),
+                'eliminar' => $autenticado->tienePermiso('usuarios.eliminar'),
+                'esAdministrador' => $autenticado->esAdministrador(),
+            ],
+        ]);
+    }
+
+    /**
+     * Muestra el formulario para registrar un nuevo usuario.
+     */
+    public function create(Request $request): InertiaResponse
+    {
+        Gate::authorize('create', Usuario::class);
+
+        return Inertia::render('usuarios/Create', [
+            'roles' => $this->rolesAsignables($request->user()),
+        ]);
     }
 
     /**
      * Muestra el usuario indicado.
      */
-    public function show(Usuario $usuario): JsonResponse
+    public function show(Request $request, Usuario $usuario): JsonResponse|InertiaResponse
     {
         Gate::authorize('view', $usuario);
 
-        return response()->json($usuario->load('rol'));
+        if ($request->expectsJson()) {
+            return response()->json($usuario->load('rol'));
+        }
+
+        $autenticado = $request->user();
+
+        return Inertia::render('usuarios/Show', [
+            'usuario' => $usuario->load('rol')->loadCount(['reservas', 'notificaciones']),
+            'puedeListar' => $autenticado->can('viewAny', Usuario::class),
+            'puedeEditar' => $autenticado->can('update', $usuario),
+            'puedeEliminar' => $autenticado->can('delete', $usuario),
+        ]);
+    }
+
+    /**
+     * Muestra el formulario para editar el usuario indicado.
+     */
+    public function edit(Request $request, Usuario $usuario): InertiaResponse
+    {
+        Gate::authorize('update', $usuario);
+
+        return Inertia::render('usuarios/Edit', [
+            'usuario' => $usuario->load('rol'),
+            'roles' => $this->rolesAsignables($request->user()),
+        ]);
     }
 
     /**
      * Almacena un nuevo usuario.
      */
-    public function store(Request $request): JsonResponse
+    public function store(Request $request): JsonResponse|RedirectResponse
     {
         Gate::authorize('create', Usuario::class);
 
@@ -51,13 +111,24 @@ class UsuarioController extends Controller
 
         Gate::authorize('asignarRol', [Usuario::class, Rol::whereKey($data['id_rol'])->firstOrFail()]);
 
-        return response()->json(Usuario::create($data)->load('rol'), 201);
+        $usuario = Usuario::create($data)->load('rol');
+
+        if ($request->expectsJson()) {
+            return response()->json($usuario, 201);
+        }
+
+        Inertia::flash('toast', [
+            'type' => 'success',
+            'message' => "El usuario {$usuario->name} fue creado correctamente.",
+        ]);
+
+        return to_route('usuarios.show', $usuario);
     }
 
     /**
      * Actualiza el usuario indicado.
      */
-    public function update(Request $request, Usuario $usuario): JsonResponse
+    public function update(Request $request, Usuario $usuario): JsonResponse|RedirectResponse
     {
         Gate::authorize('update', $usuario);
 
@@ -78,23 +149,64 @@ class UsuarioController extends Controller
 
         $usuario->update($data);
 
-        return response()->json($usuario->load('rol'));
+        if ($request->expectsJson()) {
+            return response()->json($usuario->load('rol'));
+        }
+
+        Inertia::flash('toast', [
+            'type' => 'success',
+            'message' => "Los datos de {$usuario->name} fueron actualizados correctamente.",
+        ]);
+
+        return to_route('usuarios.show', $usuario);
     }
 
     /**
      * Elimina el usuario indicado.
      */
-    public function destroy(Usuario $usuario): JsonResponse
+    public function destroy(Request $request, Usuario $usuario): JsonResponse|RedirectResponse
     {
         Gate::authorize('delete', $usuario);
 
         if ($usuario->reservas()->exists()) {
-            return response()->json(['mensaje' => 'El usuario tiene reservas asociadas'], 409);
+            if ($request->expectsJson()) {
+                return response()->json(['mensaje' => 'El usuario tiene reservas asociadas'], 409);
+            }
+
+            Inertia::flash('toast', [
+                'type' => 'error',
+                'message' => 'No se puede eliminar el usuario porque tiene reservas asociadas.',
+            ]);
+
+            return back();
         }
 
         $usuario->delete();
 
-        return response()->json(['mensaje' => 'Usuario eliminado']);
+        if ($request->expectsJson()) {
+            return response()->json(['mensaje' => 'Usuario eliminado']);
+        }
+
+        Inertia::flash('toast', [
+            'type' => 'success',
+            'message' => 'El usuario fue eliminado correctamente.',
+        ]);
+
+        return to_route('usuarios.index');
+    }
+
+    /**
+     * Obtiene los roles que el usuario autenticado está autorizado a asignar.
+     *
+     * @return Collection<int, Rol>
+     */
+    protected function rolesAsignables(Usuario $autenticado): Collection
+    {
+        return Rol::query()
+            ->orderBy('nombre')
+            ->get()
+            ->filter(fn (Rol $rol): bool => $autenticado->can('asignarRol', [Usuario::class, $rol]))
+            ->values();
     }
 
     /**

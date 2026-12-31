@@ -1,6 +1,9 @@
 <script setup lang="ts">
-import { Link } from '@inertiajs/vue3';
-import { BookOpen, FolderGit2, LayoutGrid } from '@lucide/vue';
+import { Link, usePage } from '@inertiajs/vue3';
+import { BookOpen, FolderGit2, LayoutGrid, Ticket, Users } from '@lucide/vue';
+import { computed } from 'vue';
+import { index as boletosIndex } from '@/actions/App/Http/Controllers/BoletoController';
+import { index as usuariosIndex } from '@/actions/App/Http/Controllers/UsuarioController';
 import AppLogo from '@/components/AppLogo.vue';
 import NavFooter from '@/components/NavFooter.vue';
 import NavMain from '@/components/NavMain.vue';
@@ -17,13 +20,43 @@ import {
 import { dashboard } from '@/routes';
 import type { NavItem } from '@/types';
 
-const mainNavItems: NavItem[] = [
+const page = usePage();
+
+// Muestra el enlace de Usuarios únicamente a quienes poseen autorización para consultarlos.
+const puedeVerUsuarios = computed(() => {
+    const rol = page.props.auth.user?.rol;
+
+    if (!rol) {
+        return false;
+    }
+
+    return (
+        rol.tipo_rol === 'Administrador' ||
+        (rol.permisos?.includes('usuarios.ver') ?? false)
+    );
+});
+
+const mainNavItems = computed<NavItem[]>(() => [
     {
         title: 'Dashboard',
         href: dashboard(),
         icon: LayoutGrid,
     },
-];
+    {
+        title: 'Boletos',
+        href: boletosIndex(),
+        icon: Ticket,
+    },
+    ...(puedeVerUsuarios.value
+        ? [
+              {
+                  title: 'Usuarios',
+                  href: usuariosIndex(),
+                  icon: Users,
+              },
+          ]
+        : []),
+]);
 
 const footerNavItems: NavItem[] = [
     {

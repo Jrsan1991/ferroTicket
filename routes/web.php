@@ -21,7 +21,7 @@ Route::inertia('/', 'Welcome')->name('home');
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::inertia('dashboard', 'Dashboard')->name('dashboard');
 
-    Route::apiResource('usuarios', UsuarioController::class);
+    Route::resource('usuarios', UsuarioController::class);
 
     Route::apiResource('roles', RolController::class)
         ->only(['index', 'store', 'update', 'destroy'])
