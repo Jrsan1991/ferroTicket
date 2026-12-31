@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\AtractivoTuristico;
 use App\Models\RutaFerroviaria;
+use App\Models\Usuario;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -20,17 +21,25 @@ class AtractivoTuristicoController extends Controller
     {
         Gate::authorize('viewAny', AtractivoTuristico::class);
 
+        $usuario = $request->user();
+        $gestiona = $usuario->can('create', AtractivoTuristico::class) || $usuario->tienePermiso('atractivos.editar');
+
         $atractivos = AtractivoTuristico::with('ruta')->orderBy('nombre_emprendimiento')->get();
 
         if ($request->expectsJson()) {
             return response()->json($atractivos);
         }
 
-        $usuario = $request->user();
+        if ($gestiona) {
+            $atractivos->load('usuario:id_usuario,nombre,apellido');
+        }
 
         return Inertia::render('atractivos/Index', [
             'atractivos' => $atractivos,
             'rutas' => RutaFerroviaria::orderBy('nombre')->get(['id_ruta', 'codigo_ruta', 'nombre', 'estacion_origen', 'estacion_destino']),
+            'usuarios' => $gestiona
+                ? Usuario::orderBy('apellido')->orderBy('nombre')->get(['id_usuario', 'nombre', 'apellido'])
+                : [],
             'permisos' => [
                 'crear' => $usuario->can('create', AtractivoTuristico::class),
                 'editar' => $usuario->tienePermiso('atractivos.editar'),
@@ -51,6 +60,10 @@ class AtractivoTuristicoController extends Controller
 
         if ($request->expectsJson()) {
             return response()->json($atractivo);
+        }
+
+        if ($request->user()->can('update', $atractivo)) {
+            $atractivo->load('usuario:id_usuario,nombre,apellido');
         }
 
         return Inertia::render('atractivos/Show', [

@@ -243,3 +243,40 @@ describe('inertia views', function () {
         $this->assertModelMissing($atractivo);
     });
 });
+
+describe('responsable', function () {
+    it('offers the users as possible owners only to those who manage attractions', function () {
+        $responsable = Usuario::factory()->create();
+        AtractivoTuristico::factory()->create(['id_usuario' => $responsable->id_usuario]);
+
+        $this->actingAs(Usuario::factory()->conPermisos(['atractivos.editar'])->create())
+            ->get(route('atractivos.index'))
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->has('usuarios', 2)
+                ->where('atractivos.0.usuario.id_usuario', $responsable->id_usuario)
+                ->missing('usuarios.0.email'));
+
+        $this->actingAs(Usuario::factory()->create())
+            ->get(route('atractivos.index'))
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->has('usuarios', 0)
+                ->missing('atractivos.0.usuario'));
+    });
+
+    it('assigns and clears the owner via browser form', function () {
+        $admin = Usuario::factory()->administrador()->create();
+        $atractivo = AtractivoTuristico::factory()->create();
+
+        $this->actingAs($admin)->from(route('atractivos.index'))
+            ->put(route('atractivos.update', $atractivo), ['id_usuario' => $admin->id_usuario])
+            ->assertRedirect(route('atractivos.index'));
+
+        expect($atractivo->fresh()->id_usuario)->toBe($admin->id_usuario);
+
+        $this->actingAs($admin)->from(route('atractivos.index'))
+            ->put(route('atractivos.update', $atractivo), ['id_usuario' => null])
+            ->assertRedirect(route('atractivos.index'));
+
+        expect($atractivo->fresh()->id_usuario)->toBeNull();
+    });
+});

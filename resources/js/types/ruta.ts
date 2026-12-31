@@ -41,8 +41,16 @@ export type AtractivoDetalle = AtractivoResumen & {
     id_ruta: number;
     id_usuario: number | null;
     ruta?: RutaOpcion;
+    usuario?: UsuarioOpcion | null;
 };
 
 export type PermisosAtractivos = PermisosGestion & {
     acreditar: boolean;
+};
+
+export type UsuarioOpcion = {
+    id_usuario: number;
+    nombre: string;
+    apellido: string;
+    name: string;
 };

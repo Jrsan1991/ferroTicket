@@ -8,6 +8,7 @@ import {
     Plus,
     Search,
     Trash2,
+    X,
 } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import {
@@ -52,11 +53,13 @@ import type {
     AtractivoDetalle,
     PermisosAtractivos,
     RutaOpcion,
+    UsuarioOpcion,
 } from '@/types';
 
 type Props = {
     atractivos: AtractivoDetalle[];
     rutas: RutaOpcion[];
+    usuarios: UsuarioOpcion[];
     permisos: PermisosAtractivos;
 };
 
@@ -76,8 +79,11 @@ const dialogoFormularioAbierto = ref(false);
 const dialogoEliminarAbierto = ref(false);
 const eliminando = ref(false);
 
+const SIN_RESPONSABLE = 'NINGUNO';
+
 const formulario = useForm({
     id_ruta: '',
+    id_usuario: SIN_RESPONSABLE,
     nombre_emprendimiento: '',
     categoria: '',
     descripcion: '',
@@ -108,9 +114,44 @@ const atractivosFiltrados = computed(() => {
     });
 });
 
+const busquedaResponsable = ref('');
+
+// Obtiene el usuario elegido como responsable, si existe.
+const responsableSeleccionado = computed(
+    () =>
+        props.usuarios.find(
+            (usuario) => String(usuario.id_usuario) === formulario.id_usuario,
+        ) ?? null,
+);
+
+// Sugiere hasta 8 usuarios cuyo nombre o apellido coincide con lo escrito.
+const sugerenciasResponsable = computed(() => {
+    const termino = busquedaResponsable.value.trim().toLowerCase();
+
+    return props.usuarios
+        .filter((usuario) =>
+            `${usuario.nombre} ${usuario.apellido}`
+                .toLowerCase()
+                .includes(termino),
+        )
+        .slice(0, 8);
+});
+
+// Asigna el usuario elegido como responsable y limpia la búsqueda.
+function seleccionarResponsable(usuario: UsuarioOpcion): void {
+    formulario.id_usuario = String(usuario.id_usuario);
+    busquedaResponsable.value = '';
+}
+
+// Quita el responsable actual para poder buscar otro.
+function quitarResponsable(): void {
+    formulario.id_usuario = SIN_RESPONSABLE;
+}
+
 // Abre el formulario vacío para registrar un nuevo atractivo.
 function abrirCreacion(): void {
     atractivoEnEdicion.value = null;
+    busquedaResponsable.value = '';
     formulario.reset();
     formulario.clearErrors();
     dialogoFormularioAbierto.value = true;
@@ -119,8 +160,12 @@ function abrirCreacion(): void {
 // Abre el formulario precargado con los datos del atractivo seleccionado.
 function abrirEdicion(atractivo: AtractivoDetalle): void {
     atractivoEnEdicion.value = atractivo;
+    busquedaResponsable.value = '';
     formulario.clearErrors();
     formulario.id_ruta = String(atractivo.id_ruta);
+    formulario.id_usuario = atractivo.id_usuario
+        ? String(atractivo.id_usuario)
+        : SIN_RESPONSABLE;
     formulario.nombre_emprendimiento = atractivo.nombre_emprendimiento;
     formulario.categoria = atractivo.categoria;
     formulario.descripcion = atractivo.descripcion;
@@ -135,7 +180,11 @@ function guardar(): void {
 
     formulario
         .transform((datos) => {
-            const { acreditado_oficial: acreditado, ...resto } = datos;
+            const { acreditado_oficial: acreditado, id_usuario: responsable, ...base } = datos;
+            const resto = {
+                ...base,
+                id_usuario: responsable === SIN_RESPONSABLE ? null : responsable,
+            };
 
             // Solo se envía la acreditación si el usuario puede modificarla.
             return props.permisos.acreditar
@@ -279,6 +328,10 @@ function confirmarEliminacion(): void {
                         <template v-if="atractivo.ruta">
                             · {{ atractivo.ruta.nombre }}
                         </template>
+                        <template v-if="atractivo.usuario">
+                            · Resp.: {{ atractivo.usuario.nombre }}
+                            {{ atractivo.usuario.apellido }}
+                        </template>
                     </CardDescription>
                 </CardHeader>
                 <CardContent class="flex-1">
@@ -389,6 +442,67 @@ function confirmarEliminacion(): void {
                                 </SelectContent>
                             </Select>
                             <InputError :message="formulario.errors.id_ruta" />
+                        </div>
+
+                        <div class="grid gap-2 sm:col-span-2">
+                            <Label for="atractivo-responsable">Responsable</Label>
+
+                            <div
+                                v-if="responsableSeleccionado"
+                                class="flex items-center justify-between rounded-md border px-3 py-2 text-sm"
+                                data-test="responsable-seleccionado"
+                            >
+                                <span>
+                                    {{ responsableSeleccionado.apellido }}
+                                    {{ responsableSeleccionado.nombre }}
+                                </span>
+                                <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="sm"
+                                    aria-label="Quitar responsable"
+                                    @click="quitarResponsable"
+                                >
+                                    <X class="size-3.5" />
+                                </Button>
+                            </div>
+
+                            <template v-else>
+                                <Input
+                                    id="atractivo-responsable"
+                                    v-model="busquedaResponsable"
+                                    type="search"
+                                    autocomplete="off"
+                                    placeholder="Escribe un nombre o apellido (opcional)"
+                                    data-test="buscar-responsable"
+                                />
+                                <ul
+                                    v-if="busquedaResponsable.trim()"
+                                    class="max-h-44 divide-y overflow-y-auto rounded-md border text-sm"
+                                >
+                                    <li
+                                        v-for="usuario in sugerenciasResponsable"
+                                        :key="usuario.id_usuario"
+                                    >
+                                        <button
+                                            type="button"
+                                            class="w-full px-3 py-2 text-left hover:bg-muted"
+                                            @click="seleccionarResponsable(usuario)"
+                                        >
+                                            {{ usuario.apellido }}
+                                            {{ usuario.nombre }}
+                                        </button>
+                                    </li>
+                                    <li
+                                        v-if="sugerenciasResponsable.length === 0"
+                                        class="px-3 py-2 text-muted-foreground"
+                                    >
+                                        Sin coincidencias
+                                    </li>
+                                </ul>
+                            </template>
+
+                            <InputError :message="formulario.errors.id_usuario" />
                         </div>
 
                         <div class="grid gap-2 sm:col-span-2">

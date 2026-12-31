@@ -71,6 +71,10 @@ watchEffect(() => {
             </CardHeader>
             <CardContent class="space-y-4 text-sm">
                 <p class="whitespace-pre-line">{{ atractivo.descripcion }}</p>
+                <div v-if="atractivo.usuario" class="flex justify-between border-t pt-3">
+                    <span class="text-muted-foreground">Responsable</span>
+                    <span>{{ atractivo.usuario.nombre }} {{ atractivo.usuario.apellido }}</span>
+                </div>
                 <div v-if="atractivo.ruta" class="flex justify-between border-t pt-3">
                     <span class="text-muted-foreground">Ruta</span>
                     <Link
