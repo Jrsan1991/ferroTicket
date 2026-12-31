@@ -49,6 +49,7 @@ class RolSeeder extends Seeder
                     'tarifas.crear', 'tarifas.editar', 'tarifas.eliminar',
                     'incidencias.ver', 'incidencias.crear', 'incidencias.editar', 'incidencias.eliminar',
                     'notificaciones.enviar',
+                    'atractivos.crear', 'atractivos.editar', 'atractivos.eliminar', 'atractivos.acreditar',
                 ],
             ],
             'Seguridad' => [

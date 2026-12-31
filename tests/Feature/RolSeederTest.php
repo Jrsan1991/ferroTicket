@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\AtractivoTuristico;
 use App\Models\Rol;
 use App\Models\RutaFerroviaria;
 use App\Models\Usuario;
@@ -19,10 +20,15 @@ test('rol seeder lets the operator manage trips', function () {
 
     $operador = Usuario::factory()->for(Rol::where('nombre', 'Operador')->sole(), 'rol')->create();
     $viaje = Viaje::factory()->create();
+    $atractivo = AtractivoTuristico::factory()->create();
 
     expect($operador->can('create', Viaje::class))->toBeTrue()
         ->and($operador->can('update', $viaje))->toBeTrue()
         ->and($operador->can('delete', $viaje))->toBeTrue()
+        ->and($operador->can('create', AtractivoTuristico::class))->toBeTrue()
+        ->and($operador->can('update', $atractivo))->toBeTrue()
+        ->and($operador->can('delete', $atractivo))->toBeTrue()
+        ->and($operador->can('acreditar', AtractivoTuristico::class))->toBeTrue()
         ->and($operador->can('create', RutaFerroviaria::class))->toBeFalse();
 });
 
@@ -36,6 +42,7 @@ test('rol seeder adds missing permissions to an existing role without removing o
         'tarifas.crear', 'tarifas.editar', 'tarifas.eliminar',
         'incidencias.ver', 'incidencias.crear', 'incidencias.editar', 'incidencias.eliminar',
         'notificaciones.enviar',
+        'atractivos.crear', 'atractivos.editar', 'atractivos.eliminar', 'atractivos.acreditar',
     ]);
 });
 
