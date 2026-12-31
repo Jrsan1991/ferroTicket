@@ -3,6 +3,7 @@ import { Link, usePage } from '@inertiajs/vue3';
 import {
     BookOpen,
     CalendarCheck,
+    MapPin,
     FolderGit2,
     LayoutGrid,
     Route,
@@ -12,6 +13,7 @@ import {
     Users,
 } from '@lucide/vue';
 import { computed } from 'vue';
+import { index as atractivosIndex } from '@/actions/App/Http/Controllers/AtractivoTuristicoController';
 import { index as boletosIndex } from '@/actions/App/Http/Controllers/BoletoController';
 import { index as reservasIndex } from '@/actions/App/Http/Controllers/ReservaController';
 import { index as rolesIndex } from '@/actions/App/Http/Controllers/RolController';
@@ -68,6 +70,11 @@ const mainNavItems = computed<NavItem[]>(() => [
         title: 'Viajes',
         href: viajesIndex(),
         icon: TrainFront,
+    },
+    {
+        title: 'Atractivos',
+        href: atractivosIndex(),
+        icon: MapPin,
     },
     {
         title: 'Reservas',

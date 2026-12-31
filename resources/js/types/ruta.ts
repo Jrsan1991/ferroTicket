@@ -36,3 +36,13 @@ export type PermisosGestion = {
     editar: boolean;
     eliminar: boolean;
 };
+
+export type AtractivoDetalle = AtractivoResumen & {
+    id_ruta: number;
+    id_usuario: number | null;
+    ruta?: RutaOpcion;
+};
+
+export type PermisosAtractivos = PermisosGestion & {
+    acreditar: boolean;
+};

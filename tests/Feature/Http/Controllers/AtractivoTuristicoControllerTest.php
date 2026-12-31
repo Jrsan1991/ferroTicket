@@ -3,6 +3,7 @@
 use App\Models\AtractivoTuristico;
 use App\Models\RutaFerroviaria;
 use App\Models\Usuario;
+use Inertia\Testing\AssertableInertia;
 
 it('returns 401 when a guest requests the attractions', function () {
     $this->getJson(route('atractivos.index'))->assertUnauthorized();
@@ -179,5 +180,66 @@ describe('destroy', function () {
             ->assertForbidden();
 
         $this->assertModelExists($atractivo);
+    });
+});
+
+describe('inertia views', function () {
+    it('renders atractivos/Index with the permissions of the user', function () {
+        AtractivoTuristico::factory()->create();
+
+        $this->actingAs(Usuario::factory()->conPermisos(['atractivos.crear', 'atractivos.acreditar'])->create())
+            ->get(route('atractivos.index'))
+            ->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->component('atractivos/Index')
+                ->has('atractivos', 1)
+                ->has('rutas', 1)
+                ->where('permisos.crear', true)
+                ->where('permisos.editar', false)
+                ->where('permisos.acreditar', true));
+    });
+
+    it('renders atractivos/Show with its route', function () {
+        $atractivo = AtractivoTuristico::factory()->create();
+
+        $this->actingAs(Usuario::factory()->create())
+            ->get(route('atractivos.show', $atractivo))
+            ->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->component('atractivos/Show')
+                ->where('atractivo.id_atractivo', $atractivo->id_atractivo)
+                ->where('atractivo.ruta.id_ruta', $atractivo->id_ruta));
+    });
+
+    it('redirects back after creating and updating via browser forms', function () {
+        $admin = Usuario::factory()->administrador()->create();
+        $ruta = RutaFerroviaria::factory()->create();
+
+        $this->actingAs($admin)->from(route('atractivos.index'))
+            ->post(route('atractivos.store'), [
+                'id_ruta' => $ruta->id_ruta,
+                'nombre_emprendimiento' => 'Café del tren',
+                'categoria' => 'Gastronomía',
+                'descripcion' => 'Café artesanal.',
+            ])
+            ->assertRedirect(route('atractivos.index'));
+
+        $atractivo = AtractivoTuristico::where('nombre_emprendimiento', 'Café del tren')->sole();
+
+        $this->actingAs($admin)->from(route('atractivos.index'))
+            ->put(route('atractivos.update', $atractivo), ['categoria' => 'Bebidas'])
+            ->assertRedirect(route('atractivos.index'));
+
+        expect($atractivo->fresh()->categoria)->toBe('Bebidas');
+    });
+
+    it('redirects to atractivos.index after deleting via browser form', function () {
+        $atractivo = AtractivoTuristico::factory()->create();
+
+        $this->actingAs(Usuario::factory()->administrador()->create())
+            ->delete(route('atractivos.destroy', $atractivo))
+            ->assertRedirect(route('atractivos.index'));
+
+        $this->assertModelMissing($atractivo);
     });
 });

@@ -3,36 +3,65 @@
 namespace App\Http\Controllers;
 
 use App\Models\AtractivoTuristico;
+use App\Models\RutaFerroviaria;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Inertia\Inertia;
+use Inertia\Response as InertiaResponse;
 
 class AtractivoTuristicoController extends Controller
 {
     /**
      * Muestra un listado de los atractivos turísticos.
      */
-    public function index(): JsonResponse
+    public function index(Request $request): JsonResponse|InertiaResponse
     {
         Gate::authorize('viewAny', AtractivoTuristico::class);
 
-        return response()->json(AtractivoTuristico::with('ruta')->orderBy('nombre_emprendimiento')->get());
+        $atractivos = AtractivoTuristico::with('ruta')->orderBy('nombre_emprendimiento')->get();
+
+        if ($request->expectsJson()) {
+            return response()->json($atractivos);
+        }
+
+        $usuario = $request->user();
+
+        return Inertia::render('atractivos/Index', [
+            'atractivos' => $atractivos,
+            'rutas' => RutaFerroviaria::orderBy('nombre')->get(['id_ruta', 'codigo_ruta', 'nombre', 'estacion_origen', 'estacion_destino']),
+            'permisos' => [
+                'crear' => $usuario->can('create', AtractivoTuristico::class),
+                'editar' => $usuario->tienePermiso('atractivos.editar'),
+                'eliminar' => $usuario->tienePermiso('atractivos.eliminar'),
+                'acreditar' => $usuario->can('acreditar', AtractivoTuristico::class),
+            ],
+        ]);
     }
 
     /**
      * Muestra el atractivo turístico indicado.
      */
-    public function show(AtractivoTuristico $atractivo): JsonResponse
+    public function show(Request $request, AtractivoTuristico $atractivo): JsonResponse|InertiaResponse
     {
         Gate::authorize('view', $atractivo);
 
-        return response()->json($atractivo->load('ruta'));
+        $atractivo->load('ruta');
+
+        if ($request->expectsJson()) {
+            return response()->json($atractivo);
+        }
+
+        return Inertia::render('atractivos/Show', [
+            'atractivo' => $atractivo,
+        ]);
     }
 
     /**
      * Almacena un nuevo atractivo turístico.
      */
-    public function store(Request $request): JsonResponse
+    public function store(Request $request): JsonResponse|RedirectResponse
     {
         Gate::authorize('create', AtractivoTuristico::class);
 
@@ -42,7 +71,18 @@ class AtractivoTuristicoController extends Controller
             Gate::authorize('acreditar', AtractivoTuristico::class);
         }
 
-        return response()->json(AtractivoTuristico::create($data)->load('ruta'), 201);
+        $atractivo = AtractivoTuristico::create($data)->load('ruta');
+
+        if ($request->expectsJson()) {
+            return response()->json($atractivo, 201);
+        }
+
+        Inertia::flash('toast', [
+            'type' => 'success',
+            'message' => "El atractivo {$atractivo->nombre_emprendimiento} fue registrado correctamente.",
+        ]);
+
+        return back();
     }
 
     /**
@@ -50,7 +90,7 @@ class AtractivoTuristicoController extends Controller
      *
      * Otorgar o revocar la acreditación oficial también requiere el permiso atractivos.acreditar.
      */
-    public function update(Request $request, AtractivoTuristico $atractivo): JsonResponse
+    public function update(Request $request, AtractivoTuristico $atractivo): JsonResponse|RedirectResponse
     {
         Gate::authorize('update', $atractivo);
 
@@ -64,19 +104,34 @@ class AtractivoTuristicoController extends Controller
 
         $atractivo->update($data);
 
-        return response()->json($atractivo->load('ruta'));
+        if ($request->expectsJson()) {
+            return response()->json($atractivo->load('ruta'));
+        }
+
+        Inertia::flash('toast', [
+            'type' => 'success',
+            'message' => "El atractivo {$atractivo->nombre_emprendimiento} fue actualizado correctamente.",
+        ]);
+
+        return back();
     }
 
     /**
      * Elimina el atractivo turístico indicado.
      */
-    public function destroy(AtractivoTuristico $atractivo): JsonResponse
+    public function destroy(Request $request, AtractivoTuristico $atractivo): JsonResponse|RedirectResponse
     {
         Gate::authorize('delete', $atractivo);
 
         $atractivo->delete();
 
-        return response()->json(['mensaje' => 'Atractivo eliminado']);
+        if ($request->expectsJson()) {
+            return response()->json(['mensaje' => 'Atractivo eliminado']);
+        }
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'El atractivo fue eliminado correctamente.']);
+
+        return to_route('atractivos.index');
     }
 
     /**

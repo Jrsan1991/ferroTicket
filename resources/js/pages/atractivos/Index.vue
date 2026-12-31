@@ -1,0 +1,481 @@
+<script setup lang="ts">
+import { Head, Link, useForm } from '@inertiajs/vue3';
+import {
+    BadgeCheck,
+    Eye,
+    MapPin,
+    Pencil,
+    Plus,
+    Search,
+    Trash2,
+} from '@lucide/vue';
+import { computed, ref } from 'vue';
+import {
+    destroy,
+    index,
+    show,
+    store,
+    update,
+} from '@/actions/App/Http/Controllers/AtractivoTuristicoController';
+import Heading from '@/components/Heading.vue';
+import InputError from '@/components/InputError.vue';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import {
+    Card,
+    CardContent,
+    CardDescription,
+    CardFooter,
+    CardHeader,
+    CardTitle,
+} from '@/components/ui/card';
+import { Checkbox } from '@/components/ui/checkbox';
+import {
+    Dialog,
+    DialogClose,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from '@/components/ui/select';
+import type {
+    AtractivoDetalle,
+    PermisosAtractivos,
+    RutaOpcion,
+} from '@/types';
+
+type Props = {
+    atractivos: AtractivoDetalle[];
+    rutas: RutaOpcion[];
+    permisos: PermisosAtractivos;
+};
+
+const props = defineProps<Props>();
+
+defineOptions({
+    layout: {
+        breadcrumbs: [{ title: 'Atractivos', href: index() }],
+    },
+});
+
+const busqueda = ref('');
+const filtroRuta = ref<string>('TODAS');
+const atractivoEnEdicion = ref<AtractivoDetalle | null>(null);
+const atractivoParaEliminar = ref<AtractivoDetalle | null>(null);
+const dialogoFormularioAbierto = ref(false);
+const dialogoEliminarAbierto = ref(false);
+const eliminando = ref(false);
+
+const formulario = useForm({
+    id_ruta: '',
+    nombre_emprendimiento: '',
+    categoria: '',
+    descripcion: '',
+    acreditado_oficial: false,
+});
+
+// Filtra los atractivos por texto y ruta seleccionada.
+const atractivosFiltrados = computed(() => {
+    const termino = busqueda.value.trim().toLowerCase();
+
+    return props.atractivos.filter((atractivo) => {
+        if (
+            filtroRuta.value !== 'TODAS' &&
+            String(atractivo.id_ruta) !== filtroRuta.value
+        ) {
+            return false;
+        }
+
+        if (!termino) {
+            return true;
+        }
+
+        return [
+            atractivo.nombre_emprendimiento,
+            atractivo.categoria,
+            atractivo.descripcion,
+        ].some((campo) => campo.toLowerCase().includes(termino));
+    });
+});
+
+// Abre el formulario vacío para registrar un nuevo atractivo.
+function abrirCreacion(): void {
+    atractivoEnEdicion.value = null;
+    formulario.reset();
+    formulario.clearErrors();
+    dialogoFormularioAbierto.value = true;
+}
+
+// Abre el formulario precargado con los datos del atractivo seleccionado.
+function abrirEdicion(atractivo: AtractivoDetalle): void {
+    atractivoEnEdicion.value = atractivo;
+    formulario.clearErrors();
+    formulario.id_ruta = String(atractivo.id_ruta);
+    formulario.nombre_emprendimiento = atractivo.nombre_emprendimiento;
+    formulario.categoria = atractivo.categoria;
+    formulario.descripcion = atractivo.descripcion;
+    formulario.acreditado_oficial = atractivo.acreditado_oficial;
+    dialogoFormularioAbierto.value = true;
+}
+
+// Envía el formulario para crear o actualizar el atractivo según corresponda.
+function guardar(): void {
+    const edicion = atractivoEnEdicion.value;
+    const destino = edicion ? update(edicion.id_atractivo) : store();
+
+    formulario
+        .transform((datos) => {
+            const { acreditado_oficial: acreditado, ...resto } = datos;
+
+            // Solo se envía la acreditación si el usuario puede modificarla.
+            return props.permisos.acreditar
+                ? { ...resto, acreditado_oficial: acreditado }
+                : resto;
+        })
+        .submit(destino, {
+            preserveScroll: true,
+            onSuccess: () => {
+                dialogoFormularioAbierto.value = false;
+            },
+        });
+}
+
+// Abre el diálogo de confirmación para eliminar el atractivo.
+function solicitarEliminacion(atractivo: AtractivoDetalle): void {
+    atractivoParaEliminar.value = atractivo;
+    dialogoEliminarAbierto.value = true;
+}
+
+// Elimina el atractivo seleccionado y cierra el diálogo al terminar.
+function confirmarEliminacion(): void {
+    if (!atractivoParaEliminar.value) {
+        return;
+    }
+
+    eliminando.value = true;
+
+    useForm({}).submit(destroy(atractivoParaEliminar.value.id_atractivo), {
+        preserveScroll: true,
+        onFinish: () => {
+            eliminando.value = false;
+            dialogoEliminarAbierto.value = false;
+            atractivoParaEliminar.value = null;
+        },
+    });
+}
+</script>
+
+<template>
+    <div class="flex h-full flex-1 flex-col gap-6 rounded-xl p-4 md:p-6">
+        <Head title="Atractivos turísticos" />
+
+        <div
+            class="flex flex-col justify-between gap-4 sm:flex-row sm:items-center"
+        >
+            <Heading
+                title="Atractivos turísticos"
+                description="Emprendimientos y puntos de interés a lo largo de las rutas ferroviarias."
+            />
+
+            <Button
+                v-if="permisos.crear"
+                data-test="nuevo-atractivo"
+                @click="abrirCreacion"
+            >
+                <Plus class="size-4" />
+                <span>Nuevo atractivo</span>
+            </Button>
+        </div>
+
+        <div class="flex flex-col gap-3 sm:flex-row sm:items-center">
+            <div class="relative w-full sm:w-80">
+                <Search
+                    class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+                />
+                <Input
+                    v-model="busqueda"
+                    type="search"
+                    placeholder="Buscar nombre, categoría o descripción..."
+                    class="pl-9"
+                    data-test="buscar-atractivos-input"
+                />
+            </div>
+
+            <Select v-model="filtroRuta">
+                <SelectTrigger
+                    class="w-full sm:w-64"
+                    aria-label="Filtrar por ruta"
+                >
+                    <SelectValue placeholder="Ruta" />
+                </SelectTrigger>
+                <SelectContent>
+                    <SelectItem value="TODAS">Todas las rutas</SelectItem>
+                    <SelectItem
+                        v-for="ruta in rutas"
+                        :key="ruta.id_ruta"
+                        :value="String(ruta.id_ruta)"
+                    >
+                        {{ ruta.nombre }}
+                    </SelectItem>
+                </SelectContent>
+            </Select>
+
+            <span class="text-sm text-muted-foreground">
+                {{ atractivosFiltrados.length }} de {{ atractivos.length }}
+            </span>
+        </div>
+
+        <div
+            v-if="atractivosFiltrados.length === 0"
+            class="flex flex-col items-center justify-center gap-3 rounded-xl border px-6 py-14 text-center"
+        >
+            <div
+                class="flex size-12 items-center justify-center rounded-full bg-muted"
+            >
+                <MapPin class="size-6 text-muted-foreground" />
+            </div>
+            <p class="font-medium text-foreground">
+                {{
+                    atractivos.length === 0
+                        ? 'Aún no hay atractivos registrados'
+                        : 'No se encontraron atractivos con esos filtros'
+                }}
+            </p>
+        </div>
+
+        <div v-else class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            <Card
+                v-for="atractivo in atractivosFiltrados"
+                :key="atractivo.id_atractivo"
+                class="flex flex-col"
+                :data-test="`tarjeta-atractivo-${atractivo.id_atractivo}`"
+            >
+                <CardHeader>
+                    <div class="flex items-start justify-between gap-2">
+                        <CardTitle class="text-base">
+                            {{ atractivo.nombre_emprendimiento }}
+                        </CardTitle>
+                        <Badge
+                            v-if="atractivo.acreditado_oficial"
+                            variant="secondary"
+                            class="shrink-0"
+                        >
+                            <BadgeCheck class="size-3.5" />
+                            Acreditado
+                        </Badge>
+                    </div>
+                    <CardDescription>
+                        {{ atractivo.categoria }}
+                        <template v-if="atractivo.ruta">
+                            · {{ atractivo.ruta.nombre }}
+                        </template>
+                    </CardDescription>
+                </CardHeader>
+                <CardContent class="flex-1">
+                    <p class="line-clamp-3 text-sm text-muted-foreground">
+                        {{ atractivo.descripcion }}
+                    </p>
+                </CardContent>
+                <CardFooter class="flex flex-wrap justify-end gap-2">
+                    <Button variant="outline" size="sm" as-child>
+                        <Link
+                            :href="show(atractivo.id_atractivo)"
+                            prefetch
+                            :data-test="`ver-atractivo-${atractivo.id_atractivo}`"
+                        >
+                            <Eye class="size-3.5" />
+                            <span>Ver</span>
+                        </Link>
+                    </Button>
+                    <Button
+                        v-if="permisos.editar"
+                        variant="outline"
+                        size="sm"
+                        :data-test="`editar-atractivo-${atractivo.id_atractivo}`"
+                        @click="abrirEdicion(atractivo)"
+                    >
+                        <Pencil class="size-3.5" />
+                        <span>Editar</span>
+                    </Button>
+                    <Button
+                        v-if="permisos.eliminar"
+                        variant="destructive"
+                        size="sm"
+                        :data-test="`eliminar-atractivo-${atractivo.id_atractivo}`"
+                        @click="solicitarEliminacion(atractivo)"
+                    >
+                        <Trash2 class="size-3.5" />
+                        <span>Eliminar</span>
+                    </Button>
+                </CardFooter>
+            </Card>
+        </div>
+
+        <!-- Diálogo para crear o editar un atractivo -->
+        <Dialog v-model:open="dialogoFormularioAbierto">
+            <DialogContent class="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+                <form class="space-y-6" @submit.prevent="guardar">
+                    <DialogHeader class="space-y-2">
+                        <DialogTitle>
+                            {{
+                                atractivoEnEdicion
+                                    ? 'Editar atractivo'
+                                    : 'Nuevo atractivo'
+                            }}
+                        </DialogTitle>
+                        <DialogDescription>
+                            Registra el emprendimiento y la ruta en la que se
+                            encuentra.
+                        </DialogDescription>
+                    </DialogHeader>
+
+                    <div class="grid gap-4 sm:grid-cols-2">
+                        <div class="grid gap-2">
+                            <Label for="atractivo-nombre">Nombre *</Label>
+                            <Input
+                                id="atractivo-nombre"
+                                v-model="formulario.nombre_emprendimiento"
+                                required
+                                maxlength="120"
+                            />
+                            <InputError
+                                :message="
+                                    formulario.errors.nombre_emprendimiento
+                                "
+                            />
+                        </div>
+
+                        <div class="grid gap-2">
+                            <Label for="atractivo-categoria">Categoría *</Label>
+                            <Input
+                                id="atractivo-categoria"
+                                v-model="formulario.categoria"
+                                required
+                                maxlength="50"
+                                placeholder="Ej. Gastronomía"
+                            />
+                            <InputError
+                                :message="formulario.errors.categoria"
+                            />
+                        </div>
+
+                        <div class="grid gap-2 sm:col-span-2">
+                            <Label>Ruta *</Label>
+                            <Select v-model="formulario.id_ruta">
+                                <SelectTrigger data-test="select-ruta">
+                                    <SelectValue
+                                        placeholder="Selecciona una ruta"
+                                    />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem
+                                        v-for="ruta in rutas"
+                                        :key="ruta.id_ruta"
+                                        :value="String(ruta.id_ruta)"
+                                    >
+                                        {{ ruta.codigo_ruta }} ·
+                                        {{ ruta.nombre }}
+                                    </SelectItem>
+                                </SelectContent>
+                            </Select>
+                            <InputError :message="formulario.errors.id_ruta" />
+                        </div>
+
+                        <div class="grid gap-2 sm:col-span-2">
+                            <Label for="atractivo-descripcion"
+                                >Descripción *</Label
+                            >
+                            <textarea
+                                id="atractivo-descripcion"
+                                v-model="formulario.descripcion"
+                                required
+                                rows="4"
+                                class="min-h-20 w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                            />
+                            <InputError
+                                :message="formulario.errors.descripcion"
+                            />
+                        </div>
+
+                        <label
+                            v-if="permisos.acreditar"
+                            class="flex items-center gap-2 text-sm sm:col-span-2"
+                        >
+                            <Checkbox
+                                :model-value="formulario.acreditado_oficial"
+                                data-test="acreditado-oficial"
+                                @update:model-value="
+                                    formulario.acreditado_oficial =
+                                        $event === true
+                                "
+                            />
+                            <span>Acreditado oficialmente</span>
+                        </label>
+                    </div>
+
+                    <DialogFooter class="gap-2">
+                        <DialogClose as-child>
+                            <Button type="button" variant="secondary"
+                                >Cancelar</Button
+                            >
+                        </DialogClose>
+                        <Button
+                            type="submit"
+                            :disabled="
+                                formulario.processing || !formulario.id_ruta
+                            "
+                            data-test="guardar-atractivo"
+                        >
+                            {{
+                                formulario.processing
+                                    ? 'Guardando...'
+                                    : 'Guardar'
+                            }}
+                        </Button>
+                    </DialogFooter>
+                </form>
+            </DialogContent>
+        </Dialog>
+
+        <!-- Diálogo de confirmación para eliminar un atractivo -->
+        <Dialog v-model:open="dialogoEliminarAbierto">
+            <DialogContent>
+                <DialogHeader class="space-y-3">
+                    <DialogTitle>¿Eliminar este atractivo?</DialogTitle>
+                    <DialogDescription>
+                        Se eliminará
+                        <strong class="text-foreground">{{
+                            atractivoParaEliminar?.nombre_emprendimiento
+                        }}</strong
+                        >. Esta acción no se puede deshacer.
+                    </DialogDescription>
+                </DialogHeader>
+                <DialogFooter class="gap-2">
+                    <DialogClose as-child>
+                        <Button type="button" variant="secondary"
+                            >Cancelar</Button
+                        >
+                    </DialogClose>
+                    <Button
+                        variant="destructive"
+                        :disabled="eliminando"
+                        data-test="confirmar-eliminar-atractivo"
+                        @click="confirmarEliminacion"
+                    >
+                        {{ eliminando ? 'Eliminando...' : 'Eliminar' }}
+                    </Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
+    </div>
+</template>
