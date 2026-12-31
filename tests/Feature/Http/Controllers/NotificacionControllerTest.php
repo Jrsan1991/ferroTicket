@@ -2,6 +2,7 @@
 
 use App\Models\Notificacion;
 use App\Models\Usuario;
+use Inertia\Testing\AssertableInertia;
 
 it('returns 401 when a guest requests the notifications', function () {
     $this->getJson(route('notificaciones.index'))->assertUnauthorized();
@@ -77,6 +78,60 @@ describe('destroy', function () {
         $this->actingAs($notificacion->usuario)
             ->deleteJson(route('notificaciones.destroy', $notificacion))
             ->assertOk();
+
+        $this->assertModelMissing($notificacion);
+    });
+});
+
+describe('inertia views', function () {
+    it('renders notificaciones/Index with only the own notifications', function () {
+        $usuario = Usuario::factory()->create();
+        $propia = Notificacion::factory()->for($usuario, 'usuario')->create();
+        Notificacion::factory()->create();
+
+        $this->actingAs($usuario)
+            ->get(route('notificaciones.index'))
+            ->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->component('notificaciones/Index')
+                ->has('notificaciones', 1)
+                ->where('notificaciones.0.id_notificacion', $propia->id_notificacion)
+                ->has('usuarios', 0)
+                ->where('puedeEnviar', false));
+    });
+
+    it('offers the recipients only to users who can send notifications', function () {
+        $this->actingAs(Usuario::factory()->conPermisos(['notificaciones.enviar'])->create())
+            ->get(route('notificaciones.index'))
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->has('usuarios', 1)
+                ->missing('usuarios.0.email')
+                ->where('puedeEnviar', true));
+    });
+
+    it('sends, marks as read and deletes via browser forms', function () {
+        $emisor = Usuario::factory()->conPermisos(['notificaciones.enviar'])->create();
+        $destinatario = Usuario::factory()->create();
+
+        $this->actingAs($emisor)->from(route('notificaciones.index'))
+            ->post(route('notificaciones.store'), [
+                'id_usuario' => $destinatario->id_usuario,
+                'titulo' => 'Aviso',
+                'mensaje' => 'Mensaje de prueba',
+            ])
+            ->assertRedirect(route('notificaciones.index'));
+
+        $notificacion = Notificacion::sole();
+
+        $this->actingAs($destinatario)->from(route('notificaciones.index'))
+            ->put(route('notificaciones.update', $notificacion))
+            ->assertRedirect(route('notificaciones.index'));
+
+        expect($notificacion->fresh()->leida)->toBeTrue();
+
+        $this->actingAs($destinatario)->from(route('notificaciones.index'))
+            ->delete(route('notificaciones.destroy', $notificacion))
+            ->assertRedirect(route('notificaciones.index'));
 
         $this->assertModelMissing($notificacion);
     });

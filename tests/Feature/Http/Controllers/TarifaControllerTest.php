@@ -5,6 +5,7 @@ use App\Models\Boleto;
 use App\Models\RutaFerroviaria;
 use App\Models\Tarifa;
 use App\Models\Usuario;
+use Inertia\Testing\AssertableInertia;
 
 it('returns 401 when a guest requests the fares', function () {
     $this->getJson(route('tarifas.index'))->assertUnauthorized();
@@ -103,5 +104,61 @@ describe('destroy', function () {
             ->assertConflict();
 
         $this->assertModelExists($tarifa);
+    });
+});
+
+describe('inertia views', function () {
+    it('renders tarifas/Index with routes, passenger types and permissions', function () {
+        Tarifa::factory()->create();
+
+        $this->actingAs(Usuario::factory()->conPermisos(['tarifas.crear'])->create())
+            ->get(route('tarifas.index'))
+            ->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->component('tarifas/Index')
+                ->has('tarifas', 1)
+                ->has('rutas', 1)
+                ->where('tiposPasajero', Tarifa::TIPOS_PASAJERO)
+                ->where('permisos.crear', true)
+                ->where('permisos.editar', false));
+    });
+
+    it('redirects back after creating, updating and deleting via browser forms', function () {
+        $admin = Usuario::factory()->administrador()->create();
+        $ruta = RutaFerroviaria::factory()->create();
+
+        $this->actingAs($admin)->from(route('tarifas.index'))
+            ->post(route('tarifas.store'), [
+                'id_ruta' => $ruta->id_ruta,
+                'tipo_pasajero' => 'Adulto',
+                'precio' => 12.5,
+                'fecha_inicio_vigencia' => '2026-01-01',
+            ])
+            ->assertRedirect(route('tarifas.index'));
+
+        $tarifa = Tarifa::sole();
+
+        $this->actingAs($admin)->from(route('tarifas.index'))
+            ->put(route('tarifas.update', $tarifa), ['precio' => 15])
+            ->assertRedirect(route('tarifas.index'));
+
+        expect($tarifa->fresh()->precio)->toBe('15.00');
+
+        $this->actingAs($admin)->from(route('tarifas.index'))
+            ->delete(route('tarifas.destroy', $tarifa))
+            ->assertRedirect(route('tarifas.index'));
+
+        $this->assertModelMissing($tarifa);
+    });
+
+    it('keeps the fare and redirects back when deleting one with tickets via browser form', function () {
+        $boleto = Boleto::factory()->create();
+
+        $this->actingAs(Usuario::factory()->administrador()->create())
+            ->from(route('tarifas.index'))
+            ->delete(route('tarifas.destroy', $boleto->tarifa))
+            ->assertRedirect(route('tarifas.index'));
+
+        $this->assertModelExists($boleto->tarifa);
     });
 });

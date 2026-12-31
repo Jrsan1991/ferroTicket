@@ -4,6 +4,7 @@ use App\Models\Boleto;
 use App\Models\Pago;
 use App\Models\Reserva;
 use App\Models\Usuario;
+use Inertia\Testing\AssertableInertia;
 
 it('returns 401 when a guest requests the payments', function () {
     $this->getJson(route('pagos.index'))->assertUnauthorized();
@@ -146,5 +147,82 @@ describe('update', function () {
         $this->actingAs(Usuario::factory()->create())
             ->patchJson(route('pagos.update', $pago), ['estado_pago' => 'Aprobado'])
             ->assertForbidden();
+    });
+});
+
+describe('inertia views', function () {
+    it('renders pagos/Index with only the own payments and no payable reservations', function () {
+        $usuario = Usuario::factory()->create();
+        $propio = Pago::factory()->for(Reserva::factory()->for($usuario, 'usuario'), 'reserva')->create();
+        Pago::factory()->create();
+
+        $this->actingAs($usuario)
+            ->get(route('pagos.index'))
+            ->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->component('pagos/Index')
+                ->has('pagos', 1)
+                ->where('pagos.0.id_pago', $propio->id_pago)
+                ->has('reservasPagables', 0)
+                ->where('permisos.registrar', false));
+    });
+
+    it('offers pending unexpired reservations with their balance to cashiers', function () {
+        $pendiente = Reserva::factory()->create(['monto_total' => 40]);
+        Reserva::factory()->expirada()->create();
+        Reserva::factory()->confirmada()->create();
+
+        $this->actingAs(Usuario::factory()->conPermisos(['pagos.registrar'])->create())
+            ->get(route('pagos.index'))
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->has('reservasPagables', 1)
+                ->where('reservasPagables.0.id_reserva', $pendiente->id_reserva)
+                ->where('reservasPagables.0.saldo_pendiente', 40)
+                ->where('permisos.registrar', true));
+    });
+
+    it('renders pagos/Show and allows resolving a pending payment', function () {
+        $pago = Pago::factory()->pendiente()->create();
+
+        $this->actingAs(Usuario::factory()->conPermisos(['pagos.ver', 'pagos.editar'])->create())
+            ->get(route('pagos.show', $pago))
+            ->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->component('pagos/Show')
+                ->where('pago.id_pago', $pago->id_pago)
+                ->where('puedeResolver', true));
+    });
+
+    it('redirects back after registering and rejecting a payment via browser forms', function () {
+        $reserva = Reserva::factory()->create(['monto_total' => 30]);
+        $cajero = Usuario::factory()->conPermisos(['pagos.registrar', 'pagos.editar'])->create();
+
+        $this->actingAs($cajero)->from(route('pagos.index'))
+            ->post(route('pagos.store'), [
+                'id_reserva' => $reserva->id_reserva,
+                'monto' => 30,
+                'metodo_pago' => 'Efectivo',
+                'estado_pago' => 'Pendiente',
+            ])
+            ->assertRedirect(route('pagos.index'));
+
+        $pago = Pago::sole();
+
+        $this->actingAs($cajero)->from(route('pagos.index'))
+            ->put(route('pagos.update', $pago), ['estado_pago' => 'Rechazado'])
+            ->assertRedirect(route('pagos.index'));
+
+        expect($pago->fresh()->estado_pago)->toBe('Rechazado');
+    });
+
+    it('redirects back without changes when resolving an already resolved payment via browser form', function () {
+        $pago = Pago::factory()->create(['estado_pago' => 'Aprobado']);
+
+        $this->actingAs(Usuario::factory()->conPermisos(['pagos.editar'])->create())
+            ->from(route('pagos.index'))
+            ->put(route('pagos.update', $pago), ['estado_pago' => 'Rechazado'])
+            ->assertRedirect(route('pagos.index'));
+
+        expect($pago->fresh()->estado_pago)->toBe('Aprobado');
     });
 });

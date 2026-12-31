@@ -6,11 +6,14 @@ use App\Models\BitacoraAuditoria;
 use App\Models\Pago;
 use App\Models\Reserva;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
+use Inertia\Inertia;
+use Inertia\Response as InertiaResponse;
 
 class PagoController extends Controller
 {
@@ -19,29 +22,52 @@ class PagoController extends Controller
      *
      * Los usuarios sin el permiso pagos.ver solo obtienen los pagos de sus propias reservas.
      */
-    public function index(Request $request): JsonResponse
+    public function index(Request $request): JsonResponse|InertiaResponse
     {
         Gate::authorize('viewAny', Pago::class);
 
         $usuario = $request->user();
 
-        return response()->json(
-            Pago::with('reserva')
-                ->unless($usuario->tienePermiso('pagos.ver'), fn ($query) => $query
-                    ->whereRelation('reserva', 'id_usuario', $usuario->id_usuario))
-                ->latest()
-                ->get()
-        );
+        $pagos = Pago::with('reserva')
+            ->unless($usuario->tienePermiso('pagos.ver'), fn ($query) => $query
+                ->whereRelation('reserva', 'id_usuario', $usuario->id_usuario))
+            ->latest()
+            ->get();
+
+        if ($request->expectsJson()) {
+            return response()->json($pagos);
+        }
+
+        $puedeRegistrar = $usuario->can('create', Pago::class);
+
+        return Inertia::render('pagos/Index', [
+            'pagos' => $pagos,
+            'reservasPagables' => $puedeRegistrar ? $this->reservasPagables() : [],
+            'permisos' => [
+                'registrar' => $puedeRegistrar,
+                'editar' => $usuario->tienePermiso('pagos.editar'),
+                'verTodos' => $usuario->tienePermiso('pagos.ver'),
+            ],
+        ]);
     }
 
     /**
      * Muestra el pago indicado.
      */
-    public function show(Pago $pago): JsonResponse
+    public function show(Request $request, Pago $pago): JsonResponse|InertiaResponse
     {
         Gate::authorize('view', $pago);
 
-        return response()->json($pago->load(['reserva', 'usuario']));
+        $pago->load(['reserva.viaje.ruta', 'usuario']);
+
+        if ($request->expectsJson()) {
+            return response()->json($pago);
+        }
+
+        return Inertia::render('pagos/Show', [
+            'pago' => $pago,
+            'puedeResolver' => $pago->estaPendiente() && $request->user()->can('update', $pago),
+        ]);
     }
 
     /**
@@ -49,7 +75,7 @@ class PagoController extends Controller
      *
      * Un pago aprobado que cubra el saldo pendiente confirma la reserva.
      */
-    public function store(Request $request): JsonResponse
+    public function store(Request $request): JsonResponse|RedirectResponse
     {
         Gate::authorize('create', Pago::class);
 
@@ -81,13 +107,22 @@ class PagoController extends Controller
 
         BitacoraAuditoria::registrar('Crear', $pago, valoresNuevos: $pago->toArray());
 
-        return response()->json($pago->load('reserva'), 201);
+        if ($request->expectsJson()) {
+            return response()->json($pago->load('reserva'), 201);
+        }
+
+        Inertia::flash('toast', [
+            'type' => 'success',
+            'message' => "El pago de {$pago->monto} fue registrado como {$pago->estado_pago}.",
+        ]);
+
+        return back();
     }
 
     /**
      * Aprueba o rechaza un pago pendiente.
      */
-    public function update(Request $request, Pago $pago): JsonResponse
+    public function update(Request $request, Pago $pago): JsonResponse|RedirectResponse
     {
         Gate::authorize('update', $pago);
 
@@ -96,7 +131,13 @@ class PagoController extends Controller
         ]);
 
         if (! $pago->estaPendiente()) {
-            return response()->json(['mensaje' => 'Solo se pueden modificar pagos pendientes'], 409);
+            if ($request->expectsJson()) {
+                return response()->json(['mensaje' => 'Solo se pueden modificar pagos pendientes'], 409);
+            }
+
+            Inertia::flash('toast', ['type' => 'error', 'message' => 'Solo se pueden modificar pagos pendientes.']);
+
+            return back();
         }
 
         DB::transaction(function () use ($data, $pago): void {
@@ -113,7 +154,38 @@ class PagoController extends Controller
 
         BitacoraAuditoria::registrar('Actualizar', $pago, ['estado_pago' => 'Pendiente'], ['estado_pago' => $data['estado_pago']]);
 
-        return response()->json($pago->load('reserva'));
+        if ($request->expectsJson()) {
+            return response()->json($pago->load('reserva'));
+        }
+
+        Inertia::flash('toast', [
+            'type' => 'success',
+            'message' => "El pago fue {$data['estado_pago']} correctamente.",
+        ]);
+
+        return back();
+    }
+
+    /**
+     * Obtiene las reservas pendientes de pago y vigentes, con su saldo por cobrar.
+     *
+     * @return array<int, array{id_reserva: int, codigo_reserva: string, monto_total: string, saldo_pendiente: float}>
+     */
+    protected function reservasPagables(): array
+    {
+        return Reserva::where('estado_reserva', 'Pendiente')
+            ->where(fn ($query) => $query->whereNull('fecha_expiracion')->orWhere('fecha_expiracion', '>', now()))
+            ->latest()
+            ->get()
+            ->map(fn (Reserva $reserva): array => [
+                'id_reserva' => $reserva->id_reserva,
+                'codigo_reserva' => $reserva->codigo_reserva,
+                'monto_total' => $reserva->monto_total,
+                'saldo_pendiente' => $reserva->saldoPendiente(),
+            ])
+            ->filter(fn (array $reserva): bool => $reserva['saldo_pendiente'] > 0)
+            ->values()
+            ->all();
     }
 
     /**
