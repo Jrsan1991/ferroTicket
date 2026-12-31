@@ -3,11 +3,14 @@
 namespace App\Http\Controllers;
 
 use App\Models\BitacoraAuditoria;
+use App\Models\ReglaDescuento;
 use App\Models\RutaFerroviaria;
 use App\Models\Tarifa;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -23,7 +26,12 @@ class TarifaController extends Controller
     {
         Gate::authorize('viewAny', Tarifa::class);
 
-        $tarifas = Tarifa::with('ruta')->orderBy('id_ruta')->orderBy('tipo_pasajero')->get();
+        $tarifas = Tarifa::with('ruta')
+            ->orderBy('id_ruta')
+            ->orderBy('tipo_pasajero')
+            ->orderByDesc('fecha_inicio_vigencia')
+            ->orderByDesc('id_tarifa')
+            ->get();
 
         if ($request->expectsJson()) {
             return response()->json($tarifas);
@@ -35,11 +43,59 @@ class TarifaController extends Controller
             'tarifas' => $tarifas,
             'rutas' => RutaFerroviaria::orderBy('nombre')->get(['id_ruta', 'codigo_ruta', 'nombre', 'estacion_origen', 'estacion_destino']),
             'tiposPasajero' => Tarifa::TIPOS_PASAJERO,
+            'reglas' => ReglaDescuento::orderBy('tipo_pasajero')->orderByDesc('fecha_inicio_vigencia')->orderByDesc('id_regla')->get(),
+            'categoriasConDescuento' => ReglaDescuento::categorias(),
+            'hoy' => Tarifa::hoy(),
             'permisos' => [
                 'crear' => $usuario->can('create', Tarifa::class),
                 'editar' => $usuario->tienePermiso('tarifas.editar'),
                 'eliminar' => $usuario->tienePermiso('tarifas.eliminar'),
             ],
+        ]);
+    }
+
+    /**
+     * Calcula lo que paga cada categoría en una ruta y una fecha de viaje.
+     */
+    public function cotizar(Request $request): JsonResponse
+    {
+        Gate::authorize('viewAny', Tarifa::class);
+
+        $data = $request->validate([
+            'id_ruta' => ['required', 'integer', 'exists:rutas_ferroviarias,id_ruta'],
+            'fecha' => ['required', 'date_format:Y-m-d'],
+            'cantidades' => ['sometimes', 'array:'.implode(',', Tarifa::TIPOS_PASAJERO)],
+            'cantidades.*' => ['nullable', 'integer', 'min:0', 'max:10'],
+        ]);
+
+        $fecha = CarbonImmutable::parse($data['fecha'], config('ferrocarril.zona_horaria'));
+        $total = 0;
+        $incompleta = false;
+        $categorias = [];
+
+        foreach (Tarifa::TIPOS_PASAJERO as $tipo) {
+            $cotizacion = Tarifa::cotizar((int) $data['id_ruta'], $tipo, $fecha);
+            $cantidad = (int) ($data['cantidades'][$tipo] ?? 0);
+            $subtotal = $cotizacion === null ? null : $cotizacion['centavos'] * $cantidad;
+
+            $total += $subtotal ?? 0;
+            $incompleta = $incompleta || ($cotizacion === null && $cantidad > 0);
+
+            $categorias[] = [
+                'tipo_pasajero' => $tipo,
+                'precio_base' => $cotizacion['precio_base'] ?? null,
+                'porcentaje' => $cotizacion['porcentaje'] ?? null,
+                'precio' => $cotizacion['precio'] ?? null,
+                'requisito' => $tipo === Tarifa::TIPO_BASE ? null : ReglaDescuento::vigentePara($tipo, $fecha)?->requisito,
+                'cantidad' => $cantidad,
+                'subtotal' => $subtotal === null ? null : Tarifa::desdeCentesimas($subtotal),
+            ];
+        }
+
+        return response()->json([
+            'fecha' => $data['fecha'],
+            'categorias' => $categorias,
+            'total' => $incompleta ? null : Tarifa::desdeCentesimas($total),
         ]);
     }
 
@@ -80,6 +136,9 @@ class TarifaController extends Controller
 
     /**
      * Actualiza la tarifa indicada.
+     *
+     * Si la tarifa ya rigió y cambia su precio, se conserva tal cual y el cambio
+     * queda como una versión nueva. Las ventas pasadas guardan su propio precio.
      */
     public function update(Request $request, Tarifa $tarifa): JsonResponse|RedirectResponse
     {
@@ -99,7 +158,14 @@ class TarifaController extends Controller
             ]);
         }
 
-        $tarifa->save();
+        $original = $tarifa->fresh();
+
+        if ($original !== null && $tarifa->isDirty(['precio', 'id_ruta', 'tipo_pasajero']) && $original->tieneHistorial()) {
+            $anteriores = ['id_tarifa' => $original->id_tarifa, ...$original->only(array_keys($data))];
+            $tarifa = DB::transaction(fn (): Tarifa => $original->nuevaVersion($data, 'precio'));
+        } else {
+            $tarifa->save();
+        }
 
         BitacoraAuditoria::registrar('Actualizar', $tarifa, $anteriores, $tarifa->only(array_keys($data)));
 
@@ -154,7 +220,7 @@ class TarifaController extends Controller
         return [
             'id_ruta' => ['required', 'integer', 'exists:rutas_ferroviarias,id_ruta'],
             'tipo_pasajero' => ['required', Rule::in(Tarifa::TIPOS_PASAJERO)],
-            'precio' => ['required', 'numeric', 'min:0'],
+            'precio' => ['required', 'numeric', 'decimal:0,2', 'min:0', 'max:99999999'],
             'fecha_inicio_vigencia' => ['required', 'date'],
             'activa' => ['sometimes', 'boolean'],
         ];

@@ -16,7 +16,7 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
-        $this->call(RolSeeder::class);
+        $this->call([RolSeeder::class, RutaSeeder::class, ReglaDescuentoSeeder::class]);
 
         $rolAdministrador = Rol::where('nombre', 'Administrador')->firstOrFail();
 

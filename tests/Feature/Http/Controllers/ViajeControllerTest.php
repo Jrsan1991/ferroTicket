@@ -243,3 +243,113 @@ describe('inertia views', function () {
         $this->assertModelExists($reserva->viaje);
     });
 });
+
+describe('overlapping schedules', function () {
+    beforeEach(function () {
+        $this->ocupado = Viaje::factory()->create([
+            'convoy' => 'Convoy 1',
+            'fecha_hora_salida' => now()->addDay()->setTime(14, 0),
+            'fecha_hora_llegada' => now()->addDay()->setTime(16, 0),
+        ]);
+        $this->programador = Usuario::factory()->conPermisos(['viajes.crear', 'viajes.editar'])->create();
+    });
+
+    it('rejects a trip that crosses another of the same convoy', function (int $salida, int $llegada) {
+        $this->actingAs($this->programador)
+            ->postJson(route('viajes.store'), [
+                'id_ruta' => $this->ocupado->id_ruta,
+                'fecha_hora_salida' => now()->addDay()->setTime($salida, 0)->toIso8601String(),
+                'fecha_hora_llegada' => now()->addDay()->setTime($llegada, 0)->toIso8601String(),
+                'capacidad_total' => 40,
+                'precio_base' => 10,
+            ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['fecha_hora_salida' => 'Convoy 1 ya tiene un viaje del']);
+
+        expect(Viaje::count())->toBe(1);
+    })->with([
+        'starting before and ending inside' => [13, 15],
+        'entirely inside' => [14, 15],
+        'starting inside and ending after' => [15, 18],
+        'covering it' => [13, 17],
+    ]);
+
+    it('accepts a trip that starts when the previous one arrives', function () {
+        $this->actingAs($this->programador)
+            ->postJson(route('viajes.store'), [
+                'id_ruta' => $this->ocupado->id_ruta,
+                'fecha_hora_salida' => now()->addDay()->setTime(16, 0)->toIso8601String(),
+                'capacidad_total' => 40,
+                'precio_base' => 10,
+            ])
+            ->assertCreated();
+    });
+
+    it('ignores cancelled and suspended trips', function (string $estado) {
+        $this->ocupado->update(['estado_viaje' => $estado]);
+
+        $this->actingAs($this->programador)
+            ->postJson(route('viajes.store'), [
+                'id_ruta' => $this->ocupado->id_ruta,
+                'fecha_hora_salida' => now()->addDay()->setTime(14, 0)->toIso8601String(),
+                'capacidad_total' => 40,
+                'precio_base' => 10,
+            ])
+            ->assertCreated();
+    })->with(['Cancelado', 'Suspendido']);
+
+    it('rejects reprogramming or resuming into an occupied slot', function (array $previo, array $cambios) {
+        $viaje = Viaje::factory()->create([
+            'convoy' => 'Convoy 1',
+            'fecha_hora_salida' => now()->addDays(2)->setTime(14, 0),
+            'fecha_hora_llegada' => now()->addDays(2)->setTime(16, 0),
+            ...$previo,
+        ]);
+
+        $this->actingAs($this->programador)
+            ->patchJson(route('viajes.update', $viaje), $cambios)
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['fecha_hora_salida' => 'Convoy 1 ya tiene un viaje del']);
+
+        expect($viaje->fresh())->estado_viaje->toBe($viaje->estado_viaje)
+            ->fecha_hora_salida->toEqual($viaje->fecha_hora_salida);
+    })->with([
+        'a new time' => fn () => [[], [
+            'fecha_hora_salida' => now()->addDay()->setTime(15, 0)->toIso8601String(),
+            'fecha_hora_llegada' => now()->addDay()->setTime(17, 0)->toIso8601String(),
+        ]],
+        'resuming a suspended trip' => fn () => [
+            [
+                'estado_viaje' => 'Suspendido',
+                'fecha_hora_salida' => now()->addDay()->setTime(14, 0),
+                'fecha_hora_llegada' => now()->addDay()->setTime(16, 0),
+            ],
+            ['estado_viaje' => 'Programado'],
+        ],
+    ]);
+
+    it('suspends and reschedules a departure', function () {
+        $this->actingAs($this->programador)
+            ->patchJson(route('viajes.update', $this->ocupado), ['estado_viaje' => 'Suspendido'])
+            ->assertOk()
+            ->assertJsonPath('estado_viaje', 'Suspendido');
+
+        expect($this->ocupado->fresh()->aceptaReservas())->toBeFalse();
+    });
+
+    it('stores in UTC a departure sent with another offset', function () {
+        $this->actingAs($this->programador)
+            ->postJson(route('viajes.store'), [
+                'id_ruta' => $this->ocupado->id_ruta,
+                'convoy' => 'Convoy 2',
+                'fecha_hora_salida' => '2027-03-01T09:00:00-05:00',
+                'capacidad_total' => 40,
+                'precio_base' => 10,
+            ])
+            ->assertCreated();
+
+        expect(Viaje::where('convoy', 'Convoy 2')->sole())
+            ->fecha_hora_salida->toDateTimeString()->toBe('2027-03-01 14:00:00')
+            ->fecha_hora_llegada->toDateTimeString()->toBe('2027-03-01 16:00:00');
+    });
+});

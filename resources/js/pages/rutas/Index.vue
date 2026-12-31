@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { Head, Link, useForm } from '@inertiajs/vue3';
-import { Eye, Pencil, Plus, Route, Search, Trash2 } from '@lucide/vue';
+import { Eye, MapPin, Pencil, Plus, Route, Search, Trash2 } from '@lucide/vue';
 import { computed, ref } from 'vue';
+import { index as estacionesIndex } from '@/actions/App/Http/Controllers/EstacionController';
 import {
     destroy,
     index,
@@ -9,6 +10,7 @@ import {
     store,
     update,
 } from '@/actions/App/Http/Controllers/RutaFerroviariaController';
+import EditorParadas from '@/components/EditorParadas.vue';
 import Heading from '@/components/Heading.vue';
 import InputError from '@/components/InputError.vue';
 import { Badge } from '@/components/ui/badge';
@@ -38,11 +40,12 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
-import type { PermisosGestion, RutaDetalle } from '@/types';
+import type { ParadaResumen, PermisosRutas, RutaDetalle } from '@/types';
 
 type Props = {
     rutas: RutaDetalle[];
-    permisos: PermisosGestion;
+    estaciones: Pick<ParadaResumen, 'id_estacion' | 'nombre'>[];
+    permisos: PermisosRutas;
 };
 
 const props = defineProps<Props>();
@@ -63,12 +66,30 @@ const eliminando = ref(false);
 const formulario = useForm({
     codigo_ruta: '',
     nombre: '',
-    estacion_origen: '',
-    estacion_destino: '',
-    paradas_intermedias: '',
+    paradas: [] as number[],
     distancia_km: '',
     estado_ruta: 'Activa',
 });
+
+// Las estaciones activas más las que ya usa la ruta en edición.
+const estacionesDelFormulario = computed(() => {
+    const extra = (rutaEnEdicion.value?.paradas ?? []).filter(
+        (parada) =>
+            !props.estaciones.some(
+                (estacion) => estacion.id_estacion === parada.id_estacion,
+            ),
+    );
+
+    return [...props.estaciones, ...extra];
+});
+
+// Primer error de cualquier posición de la lista de paradas.
+const errorDeParadas = computed(
+    () =>
+        Object.entries(formulario.errors).find(([campo]) =>
+            campo.startsWith('paradas'),
+        )?.[1],
+);
 
 // Filtra las rutas por código, nombre y estaciones.
 const rutasFiltradas = computed(() => {
@@ -84,6 +105,7 @@ const rutasFiltradas = computed(() => {
             ruta.nombre,
             ruta.estacion_origen,
             ruta.estacion_destino,
+            ...(ruta.paradas ?? []).map((parada) => parada.nombre),
         ].some((campo) => campo.toLowerCase().includes(termino)),
     );
 });
@@ -109,9 +131,9 @@ function abrirEdicion(ruta: RutaDetalle): void {
     formulario.clearErrors();
     formulario.codigo_ruta = ruta.codigo_ruta;
     formulario.nombre = ruta.nombre;
-    formulario.estacion_origen = ruta.estacion_origen;
-    formulario.estacion_destino = ruta.estacion_destino;
-    formulario.paradas_intermedias = ruta.paradas_intermedias ?? '';
+    formulario.paradas = (ruta.paradas ?? []).map(
+        (parada) => parada.id_estacion,
+    );
     formulario.distancia_km = String(ruta.distancia_km);
     formulario.estado_ruta = ruta.estado_ruta;
     dialogoFormularioAbierto.value = true;
@@ -123,17 +145,12 @@ function guardar(): void {
         ? update(rutaEnEdicion.value.id_ruta)
         : store();
 
-    formulario
-        .transform((datos) => ({
-            ...datos,
-            paradas_intermedias: datos.paradas_intermedias || null,
-        }))
-        .submit(destino, {
-            preserveScroll: true,
-            onSuccess: () => {
-                dialogoFormularioAbierto.value = false;
-            },
-        });
+    formulario.submit(destino, {
+        preserveScroll: true,
+        onSuccess: () => {
+            dialogoFormularioAbierto.value = false;
+        },
+    });
 }
 
 // Abre el diálogo de confirmación para eliminar la ruta.
@@ -173,14 +190,26 @@ function confirmarEliminacion(): void {
                 description="Administra los trayectos, estaciones y distancias del servicio."
             />
 
-            <Button
-                v-if="permisos.crear"
-                data-test="nueva-ruta"
-                @click="abrirCreacion"
-            >
-                <Plus class="size-4" />
-                <span>Nueva ruta</span>
-            </Button>
+            <div class="flex flex-wrap gap-2">
+                <Button
+                    v-if="permisos.gestionarEstaciones"
+                    variant="outline"
+                    as-child
+                >
+                    <Link :href="estacionesIndex()" data-test="ir-a-estaciones">
+                        <MapPin class="size-4" />
+                        <span>Estaciones</span>
+                    </Link>
+                </Button>
+                <Button
+                    v-if="permisos.crear"
+                    data-test="nueva-ruta"
+                    @click="abrirCreacion"
+                >
+                    <Plus class="size-4" />
+                    <span>Nueva ruta</span>
+                </Button>
+            </div>
         </div>
 
         <Card>
@@ -266,6 +295,13 @@ function confirmarEliminacion(): void {
                                 <td class="px-4 py-3.5 align-middle">
                                     {{ ruta.estacion_origen }} →
                                     {{ ruta.estacion_destino }}
+                                    <div
+                                        v-if="(ruta.paradas?.length ?? 0) > 2"
+                                        class="mt-0.5 text-xs text-muted-foreground"
+                                    >
+                                        {{ (ruta.paradas?.length ?? 0) - 2 }}
+                                        parada(s) intermedia(s)
+                                    </div>
                                 </td>
                                 <td
                                     class="px-4 py-3.5 align-middle whitespace-nowrap"
@@ -339,7 +375,9 @@ function confirmarEliminacion(): void {
                             {{ rutaEnEdicion ? 'Editar ruta' : 'Nueva ruta' }}
                         </DialogTitle>
                         <DialogDescription>
-                            Las rutas inactivas no admiten nuevos viajes.
+                            Los cambios se publican al instante. Las rutas
+                            inactivas no se muestran al público ni admiten
+                            nuevos viajes.
                         </DialogDescription>
                     </DialogHeader>
 
@@ -366,36 +404,6 @@ function confirmarEliminacion(): void {
                                 maxlength="120"
                             />
                             <InputError :message="formulario.errors.nombre" />
-                        </div>
-
-                        <div class="grid gap-2">
-                            <Label for="ruta-origen"
-                                >Estación de origen *</Label
-                            >
-                            <Input
-                                id="ruta-origen"
-                                v-model="formulario.estacion_origen"
-                                required
-                                maxlength="80"
-                            />
-                            <InputError
-                                :message="formulario.errors.estacion_origen"
-                            />
-                        </div>
-
-                        <div class="grid gap-2">
-                            <Label for="ruta-destino"
-                                >Estación de destino *</Label
-                            >
-                            <Input
-                                id="ruta-destino"
-                                v-model="formulario.estacion_destino"
-                                required
-                                maxlength="80"
-                            />
-                            <InputError
-                                :message="formulario.errors.estacion_destino"
-                            />
                         </div>
 
                         <div class="grid gap-2">
@@ -434,17 +442,25 @@ function confirmarEliminacion(): void {
                         </div>
 
                         <div class="grid gap-2 sm:col-span-2">
-                            <Label for="ruta-paradas"
-                                >Paradas intermedias</Label
+                            <Label
+                                >Recorrido: origen, paradas y destino *</Label
                             >
-                            <Input
-                                id="ruta-paradas"
-                                v-model="formulario.paradas_intermedias"
-                                placeholder="Separadas por coma"
+                            <EditorParadas
+                                v-model="formulario.paradas"
+                                :estaciones="estacionesDelFormulario"
                             />
-                            <InputError
-                                :message="formulario.errors.paradas_intermedias"
-                            />
+                            <InputError :message="errorDeParadas" />
+                            <p
+                                v-if="estaciones.length < 2"
+                                class="text-xs text-muted-foreground"
+                            >
+                                Registra al menos dos estaciones activas en
+                                <Link
+                                    :href="estacionesIndex()"
+                                    class="underline underline-offset-4"
+                                    >Estaciones</Link
+                                >.
+                            </p>
                         </div>
                     </div>
 

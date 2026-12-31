@@ -54,8 +54,8 @@ function peticionQueExige(string $permiso): array
         'atractivos.eliminar' => ['deleteJson', route('atractivos.destroy', AtractivoTuristico::factory()->create())],
         'atractivos.acreditar' => [
             'patchJson',
-            route('atractivos.update', AtractivoTuristico::factory()->create(['acreditado_oficial' => false])),
-            ['acreditado_oficial' => true],
+            route('atractivos.update', AtractivoTuristico::factory()->create(['estado' => 'Pendiente'])),
+            ['estado' => 'Autorizado'],
         ],
     };
 }

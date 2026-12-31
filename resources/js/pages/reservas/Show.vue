@@ -274,6 +274,19 @@ function formatearFechaHora(fecha: string | null | undefined): string {
                                 </td>
                                 <td class="px-4 py-3">
                                     {{ formatearMoneda(boleto.precio) }}
+                                    <span
+                                        v-if="
+                                            Number(
+                                                boleto.porcentaje_descuento,
+                                            ) > 0
+                                        "
+                                        class="ml-1 text-xs text-muted-foreground"
+                                    >
+                                        (-{{
+                                            Number(boleto.porcentaje_descuento)
+                                        }}
+                                        %)
+                                    </span>
                                 </td>
                             </template>
                         </tr>

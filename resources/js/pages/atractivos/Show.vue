@@ -1,14 +1,14 @@
 <script setup lang="ts">
 import { Head, Link, setLayoutProps } from '@inertiajs/vue3';
-import { ArrowLeft, BadgeCheck } from '@lucide/vue';
+import { ArrowLeft } from '@lucide/vue';
 import { watchEffect } from 'vue';
 import {
     index,
     show,
 } from '@/actions/App/Http/Controllers/AtractivoTuristicoController';
 import { show as mostrarRuta } from '@/actions/App/Http/Controllers/RutaFerroviariaController';
+import EstadoAtractivoBadge from '@/components/EstadoAtractivoBadge.vue';
 import Heading from '@/components/Heading.vue';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import type { AtractivoDetalle, BreadcrumbItem } from '@/types';
@@ -58,17 +58,44 @@ watchEffect(() => {
             <CardHeader>
                 <CardTitle class="flex items-center gap-2 text-base">
                     Detalle
-                    <Badge
-                        v-if="atractivo.acreditado_oficial"
-                        variant="secondary"
-                    >
-                        <BadgeCheck class="size-3.5" />
-                        Acreditado oficialmente
-                    </Badge>
+                    <EstadoAtractivoBadge :estado="atractivo.estado" />
                 </CardTitle>
             </CardHeader>
             <CardContent class="space-y-4 text-sm">
+                <div
+                    v-if="atractivo.imagenes_urls.length"
+                    class="grid gap-3 sm:grid-cols-3"
+                >
+                    <a
+                        v-for="(url, indice) in atractivo.imagenes_urls"
+                        :key="url"
+                        :href="url"
+                        target="_blank"
+                        rel="noopener"
+                    >
+                        <img
+                            :src="url"
+                            :alt="`Foto ${indice + 1} de ${atractivo.nombre_emprendimiento}`"
+                            class="h-32 w-full rounded-md object-cover"
+                            loading="lazy"
+                        />
+                    </a>
+                </div>
                 <p class="whitespace-pre-line">{{ atractivo.descripcion }}</p>
+                <div
+                    v-if="atractivo.ubicacion"
+                    class="flex justify-between gap-4 border-t pt-3"
+                >
+                    <span class="text-muted-foreground">Ubicación</span>
+                    <span class="text-right">{{ atractivo.ubicacion }}</span>
+                </div>
+                <div
+                    v-if="atractivo.horario"
+                    class="flex justify-between gap-4 border-t pt-3"
+                >
+                    <span class="text-muted-foreground">Horario</span>
+                    <span class="text-right">{{ atractivo.horario }}</span>
+                </div>
                 <div
                     v-if="atractivo.usuario"
                     class="flex justify-between border-t pt-3"

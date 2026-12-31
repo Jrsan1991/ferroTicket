@@ -9,7 +9,9 @@ use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\DB;
 
 /**
  * @property int $id_ruta
@@ -17,7 +19,6 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string $nombre
  * @property string $estacion_origen
  * @property string $estacion_destino
- * @property string|null $paradas_intermedias
  * @property float $distancia_km
  * @property string $estado_ruta
  */
@@ -27,7 +28,6 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
     'nombre',
     'estacion_origen',
     'estacion_destino',
-    'paradas_intermedias',
     'distancia_km',
     'estado_ruta',
 ])]
@@ -35,6 +35,64 @@ class RutaFerroviaria extends Model
 {
     /** @use HasFactory<RutaFerroviariaFactory> */
     use HasFactory;
+
+    /**
+     * Obtiene las estaciones de la ruta en su orden de recorrido.
+     *
+     * La primera parada es el origen y la última el destino.
+     *
+     * @return BelongsToMany<Estacion, $this>
+     */
+    public function paradas(): BelongsToMany
+    {
+        return $this->belongsToMany(Estacion::class, 'ruta_paradas', 'id_ruta', 'id_estacion')
+            ->withPivot('orden')
+            ->orderByPivot('orden');
+    }
+
+    /**
+     * Reemplaza las paradas de la ruta respetando el orden recibido.
+     *
+     * @param  array<int, int|string>  $idsEstaciones
+     */
+    public function definirParadas(array $idsEstaciones): void
+    {
+        DB::transaction(function () use ($idsEstaciones): void {
+            $this->paradas()->detach();
+
+            foreach (array_values($idsEstaciones) as $posicion => $idEstacion) {
+                $this->paradas()->attach($idEstacion, ['orden' => $posicion + 1]);
+            }
+
+            $this->sincronizarExtremos();
+        });
+    }
+
+    /**
+     * Copia en la ruta el nombre de su primera y su última parada.
+     */
+    public function sincronizarExtremos(): void
+    {
+        $paradas = $this->paradas()->get();
+        $this->setRelation('paradas', $paradas);
+
+        if ($paradas->count() < 2) {
+            return;
+        }
+
+        $this->update([
+            'estacion_origen' => $paradas->first()->nombre,
+            'estacion_destino' => $paradas->last()->nombre,
+        ]);
+    }
+
+    /**
+     * Determina si la ruta tiene viajes en curso o por salir, lo que impide darla de baja.
+     */
+    public function tieneViajesActivos(): bool
+    {
+        return $this->viajes()->activos()->exists();
+    }
 
     /**
      * Obtiene los viajes programados en esta ruta ferroviaria.

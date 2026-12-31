@@ -139,7 +139,7 @@ describe('store', function () {
 
 describe('update', function () {
     it('cancels the reservation, voids its tickets and releases their seats', function () {
-        $viaje = Viaje::factory()->create(['capacidad_total' => 10, 'asientos_disponibles' => 8]);
+        $viaje = Viaje::factory()->create(['capacidad_total' => 10, 'asientos_disponibles' => 10]);
         $reserva = Reserva::factory()->for($viaje)->confirmada()->create(['cantidad_pasajeros' => 2]);
         Boleto::factory()->count(2)->for($reserva)->create();
 

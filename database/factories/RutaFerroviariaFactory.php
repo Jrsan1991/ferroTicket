@@ -2,6 +2,7 @@
 
 namespace Database\Factories;
 
+use App\Models\Estacion;
 use App\Models\RutaFerroviaria;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
@@ -25,10 +26,22 @@ class RutaFerroviariaFactory extends Factory
             'nombre' => "{$origen} - {$destino}",
             'estacion_origen' => $origen,
             'estacion_destino' => $destino,
-            'paradas_intermedias' => null,
             'distancia_km' => fake()->randomFloat(2, 5, 300),
             'estado_ruta' => 'Activa',
         ];
+    }
+
+    /**
+     * Registra las paradas de la ruta en el orden indicado; sin nombres usa su origen y destino.
+     */
+    public function conParadas(string ...$nombres): static
+    {
+        return $this->afterCreating(function (RutaFerroviaria $ruta) use ($nombres): void {
+            $ids = collect($nombres ?: [$ruta->estacion_origen, $ruta->estacion_destino])
+                ->map(fn (string $nombre): int => (Estacion::buscarPorNombre($nombre) ?? Estacion::create(['nombre' => $nombre]))->id_estacion);
+
+            $ruta->definirParadas($ids->values()->all());
+        });
     }
 
     /**

@@ -23,6 +23,8 @@ class ViajeFactory extends Factory
 
         return [
             'id_ruta' => RutaFerroviaria::factory(),
+            // Un convoy distinto por viaje evita cruces de horario fortuitos entre registros de prueba.
+            'convoy' => 'Convoy '.fake()->unique()->numberBetween(100, 999999),
             'fecha_hora_salida' => $salida,
             'fecha_hora_llegada' => (clone $salida)->modify('+2 hours'),
             'capacidad_total' => $capacidad,

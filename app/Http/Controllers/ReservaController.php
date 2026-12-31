@@ -54,6 +54,7 @@ class ReservaController extends Controller
 
         return Inertia::render('reservas/Create', [
             'viajes' => Viaje::with('ruta')
+                ->whereRelation('ruta', 'estado_ruta', 'Activa')
                 ->where('estado_viaje', 'Programado')
                 ->where('fecha_hora_salida', '>', now())
                 ->where('asientos_disponibles', '>', 0)
@@ -119,32 +120,33 @@ class ReservaController extends Controller
                 ]);
             }
 
-            $tarifas = $this->tarifasPara($viaje, $data['pasajeros']);
+            $cotizaciones = $this->cotizacionesPara($viaje, $data['pasajeros']);
 
             $reserva = Reserva::create([
                 'id_usuario' => $request->user()->id_usuario,
                 'id_viaje' => $viaje->id_viaje,
                 'codigo_reserva' => Reserva::generarCodigo(),
                 'cantidad_pasajeros' => $cantidad,
-                'monto_total' => $this->calcularMontoTotal($data['pasajeros'], $tarifas),
+                'monto_total' => $this->calcularMontoTotal($data['pasajeros'], $cotizaciones),
                 'estado_reserva' => 'Pendiente',
                 'fecha_expiracion' => now()->addMinutes(Reserva::MINUTOS_EXPIRACION),
             ]);
 
             foreach ($data['pasajeros'] as $datosPasajero) {
                 $pasajero = $reserva->pasajeros()->create($datosPasajero);
-                $tarifa = $tarifas[$datosPasajero['tipo_pasajero']];
+                $cotizacion = $cotizaciones[$datosPasajero['tipo_pasajero']];
 
                 $reserva->boletos()->create([
                     'id_pasajero' => $pasajero->id_pasajero,
-                    'id_tarifa' => $tarifa->id_tarifa,
+                    'id_tarifa' => $cotizacion['tarifa']->id_tarifa,
                     'codigo_boleto' => Boleto::generarCodigo(),
-                    'precio' => $tarifa->precio,
+                    'precio' => $cotizacion['precio'],
+                    'porcentaje_descuento' => $cotizacion['porcentaje'],
                     'estado_boleto' => 'Pendiente',
                 ]);
             }
 
-            $viaje->decrement('asientos_disponibles', $cantidad);
+            $viaje->asignarAsientos($reserva->boletos()->get());
 
             return $reserva;
         });
@@ -210,38 +212,38 @@ class ReservaController extends Controller
     }
 
     /**
-     * Busca la tarifa vigente para cada tipo de pasajero en la solicitud, indexada por tipo.
+     * Cotiza cada tipo de pasajero de la solicitud para la fecha del viaje, indexado por tipo.
      *
      * @param  array<int, array{tipo_pasajero: string}>  $pasajeros
-     * @return array<string, Tarifa>
+     * @return array<string, array{tarifa: Tarifa, precio_base: string, porcentaje: string, precio: string, centavos: int}>
      *
      * @throws ValidationException
      */
-    protected function tarifasPara(Viaje $viaje, array $pasajeros): array
+    protected function cotizacionesPara(Viaje $viaje, array $pasajeros): array
     {
-        $tarifas = [];
+        $cotizaciones = [];
 
         foreach ($pasajeros as $indice => ['tipo_pasajero' => $tipo]) {
-            $tarifas[$tipo] ??= Tarifa::vigentePara($viaje->id_ruta, $tipo, $viaje->fecha_hora_salida)
+            $cotizaciones[$tipo] ??= Tarifa::cotizar($viaje->id_ruta, $tipo, $viaje->fecha_hora_salida)
                 ?? throw ValidationException::withMessages([
                     "pasajeros.{$indice}.tipo_pasajero" => "No existe una tarifa vigente para el tipo de pasajero {$tipo}.",
                 ]);
         }
 
-        return $tarifas;
+        return $cotizaciones;
     }
 
     /**
-     * Calcula el monto total para los pasajeros indicados usando sus tarifas resueltas.
+     * Suma en centavos el precio de todos los pasajeros.
      *
      * @param  array<int, array{tipo_pasajero: string}>  $pasajeros
-     * @param  array<string, Tarifa>  $tarifas
+     * @param  array<string, array{centavos: int}>  $cotizaciones
      */
-    protected function calcularMontoTotal(array $pasajeros, array $tarifas): float
+    protected function calcularMontoTotal(array $pasajeros, array $cotizaciones): string
     {
-        return array_sum(array_map(
-            fn (array $pasajero): float => (float) $tarifas[$pasajero['tipo_pasajero']]->precio,
+        return Tarifa::desdeCentesimas(array_sum(array_map(
+            fn (array $pasajero): int => $cotizaciones[$pasajero['tipo_pasajero']]['centavos'],
             $pasajeros,
-        ));
+        )));
     }
 }

@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\AtractivoTuristico;
+use App\Models\Estacion;
 use App\Models\RutaFerroviaria;
 use App\Models\Tarifa;
 use App\Models\Usuario;
@@ -25,7 +26,7 @@ describe('index', function () {
 
 describe('show', function () {
     it('shows the route with its attractions', function () {
-        $atractivo = AtractivoTuristico::factory()->create();
+        $atractivo = AtractivoTuristico::factory()->autorizado()->create();
 
         $this->actingAs(Usuario::factory()->create())
             ->getJson(route('rutas.show', $atractivo->ruta))
@@ -36,21 +37,29 @@ describe('show', function () {
 });
 
 describe('store', function () {
-    it('creates a route', function () {
+    it('creates a route with its stops in order and takes both ends from them', function () {
+        $paradas = Estacion::factory()
+            ->forEachSequence(['nombre' => 'Ibarra'], ['nombre' => 'Mirador'], ['nombre' => 'Salinas'])
+            ->create();
+
         $this->actingAs(Usuario::factory()->conPermisos(['rutas.crear'])->create())
             ->postJson(route('rutas.store'), [
                 'codigo_ruta' => 'RT-001',
-                'nombre' => 'Trujillo - Huanchaco',
-                'estacion_origen' => 'Trujillo',
-                'estacion_destino' => 'Huanchaco',
-                'distancia_km' => 14.5,
+                'nombre' => 'Tren de la Libertad',
+                'paradas' => $paradas->modelKeys(),
+                'distancia_km' => 30.1,
             ])
             ->assertCreated()
-            ->assertJsonPath('codigo_ruta', 'RT-001');
+            ->assertJsonPath('codigo_ruta', 'RT-001')
+            ->assertJsonPath('paradas.1.nombre', 'Mirador');
 
-        expect(RutaFerroviaria::where('codigo_ruta', 'RT-001')->sole())
-            ->nombre->toBe('Trujillo - Huanchaco')
-            ->estado_ruta->toBe('Activa');
+        $ruta = RutaFerroviaria::where('codigo_ruta', 'RT-001')->sole();
+
+        expect($ruta)
+            ->estacion_origen->toBe('Ibarra')
+            ->estacion_destino->toBe('Salinas')
+            ->estado_ruta->toBe('Activa')
+            ->and($ruta->paradas->pluck('nombre')->all())->toBe(['Ibarra', 'Mirador', 'Salinas']);
     });
 
     it('returns 403 without the rutas.crear permission', function () {
@@ -65,7 +74,7 @@ describe('store', function () {
         $this->actingAs(Usuario::factory()->conPermisos(['rutas.crear'])->create())
             ->postJson(route('rutas.store'), [])
             ->assertUnprocessable()
-            ->assertJsonValidationErrors(['codigo_ruta', 'nombre', 'estacion_origen', 'estacion_destino', 'distancia_km']);
+            ->assertJsonValidationErrors(['codigo_ruta', 'nombre', 'paradas', 'distancia_km']);
     });
 
     it('returns 422 when the code is already taken', function () {
@@ -77,12 +86,28 @@ describe('store', function () {
             ->assertJsonValidationErrors(['codigo_ruta' => 'El valor de código de ruta ya está registrado.']);
     });
 
-    it('returns 422 when origin and destination are the same station', function () {
+    it('returns 422 when the stops are not a valid sequence', function (Closure $paradas, string $campo, string $mensaje) {
         $this->actingAs(Usuario::factory()->conPermisos(['rutas.crear'])->create())
-            ->postJson(route('rutas.store'), ['estacion_origen' => 'Trujillo', 'estacion_destino' => 'Trujillo'])
+            ->postJson(route('rutas.store'), ['paradas' => $paradas()])
             ->assertUnprocessable()
-            ->assertJsonValidationErrors(['estacion_destino' => 'Los campos estación de destino y estación de origen deben ser diferentes.']);
-    });
+            ->assertJsonValidationErrors([$campo => $mensaje]);
+    })->with([
+        'a single station' => [
+            fn () => [Estacion::factory()->create()->id_estacion],
+            'paradas',
+            'La ruta necesita al menos una estación de origen y una de destino.',
+        ],
+        'the same station twice' => [
+            fn () => array_fill(0, 2, Estacion::factory()->create()->id_estacion),
+            'paradas.1',
+            'Una estación no puede repetirse en la misma ruta.',
+        ],
+        'an inactive station' => [
+            fn () => [Estacion::factory()->create()->id_estacion, Estacion::factory()->inactiva()->create()->id_estacion],
+            'paradas.1',
+            'La parada seleccionada no existe o está inactiva.',
+        ],
+    ]);
 });
 
 describe('update', function () {
@@ -113,6 +138,69 @@ describe('update', function () {
             ->assertForbidden();
 
         expect($ruta->fresh()->estado_ruta)->toBe('Activa');
+    });
+
+    it('replaces the stops keeping the new order', function () {
+        $ruta = RutaFerroviaria::factory()->conParadas('Ibarra', 'Salinas')->create();
+        [$ibarra, $salinas] = $ruta->paradas()->get()->all();
+
+        $this->actingAs(Usuario::factory()->conPermisos(['rutas.editar'])->create())
+            ->patchJson(route('rutas.update', $ruta), ['paradas' => [$salinas->id_estacion, $ibarra->id_estacion]])
+            ->assertOk();
+
+        expect($ruta->fresh())
+            ->estacion_origen->toBe('Salinas')
+            ->estacion_destino->toBe('Ibarra')
+            ->and($ruta->paradas()->pluck('nombre')->all())->toBe(['Salinas', 'Ibarra']);
+    });
+
+    it('refuses to deactivate a route with active trips', function (string $estado, int $horas) {
+        $viaje = Viaje::factory()->create([
+            'estado_viaje' => $estado,
+            'fecha_hora_salida' => now()->addHours($horas),
+            'fecha_hora_llegada' => now()->addHours($horas + 3),
+        ]);
+
+        $this->actingAs(Usuario::factory()->conPermisos(['rutas.editar'])->create())
+            ->patchJson(route('rutas.update', $viaje->ruta), ['estado_ruta' => 'Inactiva'])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['estado_ruta' => 'No se puede desactivar la ruta porque tiene viajes activos.']);
+
+        expect($viaje->ruta->fresh()->estado_ruta)->toBe('Activa');
+    })->with([
+        'scheduled ahead' => ['Programado', 24],
+        'suspended ahead' => ['Suspendido', 24],
+        'under way' => ['En curso', -1],
+    ]);
+
+    it('deactivates a route whose trips are cancelled or already gone', function () {
+        $ruta = RutaFerroviaria::factory()->create();
+        Viaje::factory()->for($ruta, 'ruta')->cancelado()->create();
+        Viaje::factory()->for($ruta, 'ruta')->create([
+            'estado_viaje' => 'Finalizado',
+            'fecha_hora_salida' => now()->subDays(2),
+            'fecha_hora_llegada' => now()->subDays(2)->addHours(3),
+        ]);
+
+        $this->actingAs(Usuario::factory()->conPermisos(['rutas.editar'])->create())
+            ->patchJson(route('rutas.update', $ruta), ['estado_ruta' => 'Inactiva'])
+            ->assertOk();
+
+        expect($ruta->fresh()->estado_ruta)->toBe('Inactiva');
+    });
+});
+
+describe('publication', function () {
+    it('shows inactive routes only to those who manage routes', function () {
+        $inactiva = RutaFerroviaria::factory()->inactiva()->create();
+        $turista = Usuario::factory()->create();
+
+        $this->actingAs($turista)->getJson(route('rutas.index'))->assertJsonCount(0);
+        $this->actingAs($turista)->getJson(route('rutas.show', $inactiva))->assertForbidden();
+
+        $this->actingAs(Usuario::factory()->conPermisos(['rutas.editar'])->create())
+            ->getJson(route('rutas.index'))
+            ->assertJsonCount(1);
     });
 });
 
@@ -188,7 +276,7 @@ describe('inertia views', function () {
 
     it('renders rutas/Show with attractions and upcoming trips', function () {
         $ruta = RutaFerroviaria::factory()->create();
-        AtractivoTuristico::factory()->for($ruta, 'ruta')->create();
+        AtractivoTuristico::factory()->for($ruta, 'ruta')->autorizado()->create();
 
         $this->actingAs(Usuario::factory()->create())
             ->get(route('rutas.show', $ruta))
@@ -204,8 +292,7 @@ describe('inertia views', function () {
         $datos = [
             'codigo_ruta' => 'R-01',
             'nombre' => 'Ruta uno',
-            'estacion_origen' => 'Quito',
-            'estacion_destino' => 'Ibarra',
+            'paradas' => Estacion::factory()->count(2)->create()->modelKeys(),
             'distancia_km' => 120,
         ];
 

@@ -117,6 +117,10 @@ function formatearMoneda(valor: string): string {
                     <span class="text-muted-foreground">Reservas</span>
                     <span>{{ viaje.reservas_count ?? 0 }}</span>
                 </div>
+                <div class="flex justify-between">
+                    <span class="text-muted-foreground">Convoy</span>
+                    <span>{{ viaje.convoy }}</span>
+                </div>
                 <div
                     v-if="viaje.ruta"
                     class="flex justify-between sm:col-span-2"

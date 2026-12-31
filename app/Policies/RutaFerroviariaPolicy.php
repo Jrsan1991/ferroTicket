@@ -19,10 +19,22 @@ class RutaFerroviariaPolicy
 
     /**
      * Determinar si el usuario puede ver la ruta ferroviaria indicada.
+     *
+     * Las rutas inactivas no están publicadas: solo las ve quien las administra.
      */
     public function view(Usuario $usuario, RutaFerroviaria $ruta): bool
     {
-        return true;
+        return $ruta->estado_ruta === 'Activa' || $this->gestionar($usuario);
+    }
+
+    /**
+     * Determinar si el usuario administra el módulo de rutas.
+     */
+    public function gestionar(Usuario $usuario): bool
+    {
+        return $usuario->tienePermiso('rutas.crear')
+            || $usuario->tienePermiso('rutas.editar')
+            || $usuario->tienePermiso('rutas.eliminar');
     }
 
     /**

@@ -1,8 +1,10 @@
 <script setup lang="ts">
-import { Head, Link, useForm } from '@inertiajs/vue3';
+import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import {
-    BadgeCheck,
+    Ban,
+    Check,
     Eye,
+    Globe,
     MapPin,
     Pencil,
     Plus,
@@ -18,9 +20,9 @@ import {
     store,
     update,
 } from '@/actions/App/Http/Controllers/AtractivoTuristicoController';
+import EstadoAtractivoBadge from '@/components/EstadoAtractivoBadge.vue';
 import Heading from '@/components/Heading.vue';
 import InputError from '@/components/InputError.vue';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
     Card,
@@ -30,7 +32,6 @@ import {
     CardHeader,
     CardTitle,
 } from '@/components/ui/card';
-import { Checkbox } from '@/components/ui/checkbox';
 import {
     Dialog,
     DialogClose,
@@ -49,8 +50,10 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
+import { index as vitrina } from '@/routes/catalogo';
 import type {
     AtractivoDetalle,
+    EstadoAtractivo,
     PermisosAtractivos,
     RutaOpcion,
     UsuarioOpcion,
@@ -60,6 +63,7 @@ type Props = {
     atractivos: AtractivoDetalle[];
     rutas: RutaOpcion[];
     usuarios: UsuarioOpcion[];
+    maxImagenes: number;
     permisos: PermisosAtractivos;
 };
 
@@ -73,6 +77,8 @@ defineOptions({
 
 const busqueda = ref('');
 const filtroRuta = ref<string>('TODAS');
+const filtroEstado = ref<string>('TODOS');
+const ESTADOS: EstadoAtractivo[] = ['Pendiente', 'Autorizado', 'Inactivo'];
 const atractivoEnEdicion = ref<AtractivoDetalle | null>(null);
 const atractivoParaEliminar = ref<AtractivoDetalle | null>(null);
 const dialogoFormularioAbierto = ref(false);
@@ -87,8 +93,62 @@ const formulario = useForm({
     nombre_emprendimiento: '',
     categoria: '',
     descripcion: '',
-    acreditado_oficial: false,
+    ubicacion: '',
+    horario: '',
+    estado: 'Pendiente' as EstadoAtractivo,
+    imagenes: [] as File[],
+    eliminar_imagenes: [] as string[],
 });
+
+const gestiona = computed(
+    () =>
+        props.permisos.crear ||
+        props.permisos.editar ||
+        props.permisos.eliminar ||
+        props.permisos.acreditar,
+);
+
+// Fotos ya guardadas del atractivo en edición, con su nombre de archivo.
+const fotosGuardadas = computed(() =>
+    (atractivoEnEdicion.value?.imagenes ?? []).map((archivo, posicion) => ({
+        archivo,
+        url: atractivoEnEdicion.value?.imagenes_urls[posicion] ?? '',
+    })),
+);
+
+const erroresImagenes = computed(() => [
+    ...new Set(
+        Object.entries(formulario.errors as Record<string, string>)
+            .filter(([campo]) => campo.startsWith('imagenes'))
+            .map(([, mensaje]) => mensaje),
+    ),
+]);
+
+function elegirImagenes(evento: Event): void {
+    formulario.imagenes = [
+        ...((evento.target as HTMLInputElement).files ?? []),
+    ];
+}
+
+function alternarFoto(archivo: string): void {
+    formulario.eliminar_imagenes = formulario.eliminar_imagenes.includes(
+        archivo,
+    )
+        ? formulario.eliminar_imagenes.filter((otro) => otro !== archivo)
+        : [...formulario.eliminar_imagenes, archivo];
+}
+
+// Aprueba, desactiva o devuelve a revisión sin abrir el formulario.
+function cambiarEstado(
+    atractivo: AtractivoDetalle,
+    estado: EstadoAtractivo,
+): void {
+    router.patch(
+        update.url(atractivo.id_atractivo),
+        { estado },
+        { preserveScroll: true },
+    );
+}
 
 // Filtra los atractivos por texto y ruta seleccionada.
 const atractivosFiltrados = computed(() => {
@@ -98,6 +158,13 @@ const atractivosFiltrados = computed(() => {
         if (
             filtroRuta.value !== 'TODAS' &&
             String(atractivo.id_ruta) !== filtroRuta.value
+        ) {
+            return false;
+        }
+
+        if (
+            filtroEstado.value !== 'TODOS' &&
+            atractivo.estado !== filtroEstado.value
         ) {
             return false;
         }
@@ -169,34 +236,42 @@ function abrirEdicion(atractivo: AtractivoDetalle): void {
     formulario.nombre_emprendimiento = atractivo.nombre_emprendimiento;
     formulario.categoria = atractivo.categoria;
     formulario.descripcion = atractivo.descripcion;
-    formulario.acreditado_oficial = atractivo.acreditado_oficial;
+    formulario.ubicacion = atractivo.ubicacion ?? '';
+    formulario.horario = atractivo.horario ?? '';
+    formulario.estado = atractivo.estado;
+    formulario.imagenes = [];
+    formulario.eliminar_imagenes = [];
     dialogoFormularioAbierto.value = true;
 }
 
 // Envía el formulario para crear o actualizar el atractivo según corresponda.
 function guardar(): void {
     const edicion = atractivoEnEdicion.value;
-    const destino = edicion ? update(edicion.id_atractivo) : store();
+    // Los archivos solo viajan en una petición POST; al editar se indica el método real.
+    const url = edicion ? update.url(edicion.id_atractivo) : store.url();
 
     formulario
         .transform((datos) => {
             const {
-                acreditado_oficial: acreditado,
+                estado,
+                imagenes,
+                eliminar_imagenes: quitar,
                 id_usuario: responsable,
                 ...base
             } = datos;
-            const resto = {
+
+            return {
                 ...base,
                 id_usuario:
                     responsable === SIN_RESPONSABLE ? null : responsable,
+                // Solo se envía el estado si el usuario puede modificarlo.
+                ...(props.permisos.acreditar ? { estado } : {}),
+                ...(imagenes.length ? { imagenes } : {}),
+                ...(quitar.length ? { eliminar_imagenes: quitar } : {}),
+                ...(edicion ? { _method: 'put' } : {}),
             };
-
-            // Solo se envía la acreditación si el usuario puede modificarla.
-            return props.permisos.acreditar
-                ? { ...resto, acreditado_oficial: acreditado }
-                : resto;
         })
-        .submit(destino, {
+        .post(url, {
             preserveScroll: true,
             onSuccess: () => {
                 dialogoFormularioAbierto.value = false;
@@ -241,14 +316,22 @@ function confirmarEliminacion(): void {
                 description="Emprendimientos y puntos de interés a lo largo de las rutas ferroviarias."
             />
 
-            <Button
-                v-if="permisos.crear"
-                data-test="nuevo-atractivo"
-                @click="abrirCreacion"
-            >
-                <Plus class="size-4" />
-                <span>Nuevo atractivo</span>
-            </Button>
+            <div class="flex flex-wrap gap-2">
+                <Button variant="outline" as-child>
+                    <Link :href="vitrina()">
+                        <Globe class="size-4" />
+                        <span>Ver vitrina pública</span>
+                    </Link>
+                </Button>
+                <Button
+                    v-if="permisos.crear"
+                    data-test="nuevo-atractivo"
+                    @click="abrirCreacion"
+                >
+                    <Plus class="size-4" />
+                    <span>Nuevo atractivo</span>
+                </Button>
+            </div>
         </div>
 
         <div class="flex flex-col gap-3 sm:flex-row sm:items-center">
@@ -284,6 +367,25 @@ function confirmarEliminacion(): void {
                 </SelectContent>
             </Select>
 
+            <Select v-if="gestiona" v-model="filtroEstado">
+                <SelectTrigger
+                    class="w-full sm:w-48"
+                    aria-label="Filtrar por estado"
+                >
+                    <SelectValue placeholder="Estado" />
+                </SelectTrigger>
+                <SelectContent>
+                    <SelectItem value="TODOS">Todos los estados</SelectItem>
+                    <SelectItem
+                        v-for="estado in ESTADOS"
+                        :key="estado"
+                        :value="estado"
+                    >
+                        {{ estado }}
+                    </SelectItem>
+                </SelectContent>
+            </Select>
+
             <span class="text-sm text-muted-foreground">
                 {{ atractivosFiltrados.length }} de {{ atractivos.length }}
             </span>
@@ -311,22 +413,23 @@ function confirmarEliminacion(): void {
             <Card
                 v-for="atractivo in atractivosFiltrados"
                 :key="atractivo.id_atractivo"
-                class="flex flex-col"
+                class="flex flex-col overflow-hidden"
+                :class="{ 'pt-0': atractivo.imagenes_urls.length }"
                 :data-test="`tarjeta-atractivo-${atractivo.id_atractivo}`"
             >
+                <img
+                    v-if="atractivo.imagenes_urls.length"
+                    :src="atractivo.imagenes_urls[0]"
+                    :alt="`Foto de ${atractivo.nombre_emprendimiento}`"
+                    class="h-36 w-full object-cover"
+                    loading="lazy"
+                />
                 <CardHeader>
                     <div class="flex items-start justify-between gap-2">
                         <CardTitle class="text-base">
                             {{ atractivo.nombre_emprendimiento }}
                         </CardTitle>
-                        <Badge
-                            v-if="atractivo.acreditado_oficial"
-                            variant="secondary"
-                            class="shrink-0"
-                        >
-                            <BadgeCheck class="size-3.5" />
-                            Acreditado
-                        </Badge>
+                        <EstadoAtractivoBadge :estado="atractivo.estado" />
                     </div>
                     <CardDescription>
                         {{ atractivo.categoria }}
@@ -354,6 +457,33 @@ function confirmarEliminacion(): void {
                             <Eye class="size-3.5" />
                             <span>Ver</span>
                         </Link>
+                    </Button>
+                    <Button
+                        v-if="
+                            permisos.acreditar &&
+                            permisos.editar &&
+                            atractivo.estado !== 'Autorizado'
+                        "
+                        size="sm"
+                        :data-test="`aprobar-atractivo-${atractivo.id_atractivo}`"
+                        @click="cambiarEstado(atractivo, 'Autorizado')"
+                    >
+                        <Check class="size-3.5" />
+                        <span>Aprobar</span>
+                    </Button>
+                    <Button
+                        v-if="
+                            permisos.acreditar &&
+                            permisos.editar &&
+                            atractivo.estado !== 'Inactivo'
+                        "
+                        variant="outline"
+                        size="sm"
+                        :data-test="`desactivar-atractivo-${atractivo.id_atractivo}`"
+                        @click="cambiarEstado(atractivo, 'Inactivo')"
+                    >
+                        <Ban class="size-3.5" />
+                        <span>Desactivar</span>
                     </Button>
                     <Button
                         v-if="permisos.editar"
@@ -534,20 +664,118 @@ function confirmarEliminacion(): void {
                             />
                         </div>
 
-                        <label
-                            v-if="permisos.acreditar"
-                            class="flex items-center gap-2 text-sm sm:col-span-2"
-                        >
-                            <Checkbox
-                                :model-value="formulario.acreditado_oficial"
-                                data-test="acreditado-oficial"
-                                @update:model-value="
-                                    formulario.acreditado_oficial =
-                                        $event === true
-                                "
+                        <div class="grid gap-2">
+                            <Label for="atractivo-ubicacion">Ubicación</Label>
+                            <Input
+                                id="atractivo-ubicacion"
+                                v-model="formulario.ubicacion"
+                                maxlength="160"
+                                placeholder="Ej. Plaza central de Salinas"
                             />
-                            <span>Acreditado oficialmente</span>
-                        </label>
+                            <InputError
+                                :message="formulario.errors.ubicacion"
+                            />
+                        </div>
+
+                        <div class="grid gap-2">
+                            <Label for="atractivo-horario">Horario</Label>
+                            <Input
+                                id="atractivo-horario"
+                                v-model="formulario.horario"
+                                maxlength="160"
+                                placeholder="Ej. Sábados y domingos, 09:00 a 17:00"
+                            />
+                            <InputError :message="formulario.errors.horario" />
+                        </div>
+
+                        <div class="grid gap-2 sm:col-span-2">
+                            <Label for="atractivo-imagenes">Fotos</Label>
+                            <ul
+                                v-if="fotosGuardadas.length"
+                                class="flex flex-wrap gap-3"
+                            >
+                                <li
+                                    v-for="foto in fotosGuardadas"
+                                    :key="foto.archivo"
+                                    class="flex flex-col items-center gap-1"
+                                >
+                                    <img
+                                        :src="foto.url"
+                                        alt="Foto guardada"
+                                        class="size-20 rounded-md object-cover"
+                                        :class="{
+                                            'opacity-30':
+                                                formulario.eliminar_imagenes.includes(
+                                                    foto.archivo,
+                                                ),
+                                        }"
+                                    />
+                                    <Button
+                                        type="button"
+                                        variant="ghost"
+                                        size="sm"
+                                        @click="alternarFoto(foto.archivo)"
+                                    >
+                                        {{
+                                            formulario.eliminar_imagenes.includes(
+                                                foto.archivo,
+                                            )
+                                                ? 'Conservar'
+                                                : 'Quitar'
+                                        }}
+                                    </Button>
+                                </li>
+                            </ul>
+                            <Input
+                                id="atractivo-imagenes"
+                                type="file"
+                                multiple
+                                accept="image/jpeg,image/png,image/webp"
+                                data-test="subir-imagenes"
+                                @change="elegirImagenes"
+                            />
+                            <p class="text-xs text-muted-foreground">
+                                JPG, PNG o WebP de hasta 1,5 MB. Máximo
+                                {{ maxImagenes }} fotos.
+                            </p>
+                            <InputError
+                                v-for="error in erroresImagenes"
+                                :key="error"
+                                :message="error"
+                            />
+                        </div>
+
+                        <div
+                            v-if="permisos.acreditar"
+                            class="grid gap-2 sm:col-span-2"
+                        >
+                            <Label>Estado</Label>
+                            <Select v-model="formulario.estado">
+                                <SelectTrigger data-test="select-estado">
+                                    <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem
+                                        v-for="estado in ESTADOS"
+                                        :key="estado"
+                                        :value="estado"
+                                    >
+                                        {{ estado }}
+                                    </SelectItem>
+                                </SelectContent>
+                            </Select>
+                            <p class="text-xs text-muted-foreground">
+                                Solo los autorizados aparecen en la vitrina
+                                pública.
+                            </p>
+                            <InputError :message="formulario.errors.estado" />
+                        </div>
+                        <p
+                            v-else
+                            class="text-sm text-muted-foreground sm:col-span-2"
+                        >
+                            Los cambios quedan pendientes hasta que se aprueben.
+                        </p>
                     </div>
 
                     <DialogFooter class="gap-2">

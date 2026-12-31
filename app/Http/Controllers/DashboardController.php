@@ -42,7 +42,7 @@ class DashboardController extends Controller
                 'reservasConfirmadas' => (clone $reservas)->where('estado_reserva', 'Confirmada')->count(),
                 'boletosVigentes' => (clone $boletos)->where('estado_boleto', 'Emitido')->count(),
                 'proximosViajes' => (clone $proximosViajes)->count(),
-                'atractivosAcreditados' => AtractivoTuristico::acreditados()->count(),
+                'atractivosAutorizados' => AtractivoTuristico::autorizados()->count(),
                 'ingresos' => $veIngresos
                     ? (float) Pago::where('estado_pago', 'Aprobado')->sum('monto')
                     : null,

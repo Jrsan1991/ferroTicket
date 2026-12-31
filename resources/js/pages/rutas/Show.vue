@@ -7,6 +7,7 @@ import {
     show,
 } from '@/actions/App/Http/Controllers/RutaFerroviariaController';
 import { show as mostrarViaje } from '@/actions/App/Http/Controllers/ViajeController';
+import EstadoAtractivoBadge from '@/components/EstadoAtractivoBadge.vue';
 import Heading from '@/components/Heading.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -78,10 +79,39 @@ function formatearFechaHora(fecha: string): string {
                     <span class="text-muted-foreground">Distancia</span>
                     <span>{{ ruta.distancia_km }} km</span>
                 </div>
-                <div class="flex justify-between sm:col-span-2">
-                    <span class="text-muted-foreground">Paradas</span>
-                    <span>{{ ruta.paradas_intermedias ?? 'Sin paradas' }}</span>
-                </div>
+            </CardContent>
+        </Card>
+
+        <Card>
+            <CardHeader>
+                <CardTitle class="text-base">Recorrido</CardTitle>
+                <CardDescription>
+                    Estaciones en el orden en que las visita el tren.
+                </CardDescription>
+            </CardHeader>
+            <CardContent>
+                <ol class="grid gap-3 text-sm" data-test="recorrido">
+                    <li
+                        v-for="(parada, posicion) in ruta.paradas"
+                        :key="parada.id_estacion"
+                        class="flex items-center gap-3"
+                    >
+                        <span
+                            class="flex size-6 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-semibold"
+                        >
+                            {{ posicion + 1 }}
+                        </span>
+                        <span>
+                            {{ parada.nombre }}
+                            <span
+                                v-if="parada.referencia"
+                                class="block text-xs text-muted-foreground"
+                            >
+                                {{ parada.referencia }}
+                            </span>
+                        </span>
+                    </li>
+                </ol>
             </CardContent>
         </Card>
 
@@ -143,11 +173,10 @@ function formatearFechaHora(fecha: string): string {
                     >
                         <div class="flex items-center gap-2 font-medium">
                             {{ atractivo.nombre_emprendimiento }}
-                            <Badge
-                                v-if="atractivo.acreditado_oficial"
-                                variant="secondary"
-                                >Acreditado</Badge
-                            >
+                            <EstadoAtractivoBadge
+                                v-if="atractivo.estado !== 'Autorizado'"
+                                :estado="atractivo.estado"
+                            />
                         </div>
                         <div class="text-xs text-muted-foreground">
                             {{ atractivo.categoria }}

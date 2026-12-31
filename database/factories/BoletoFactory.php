@@ -14,6 +14,24 @@ use Illuminate\Database\Eloquent\Factories\Factory;
 class BoletoFactory extends Factory
 {
     /**
+     * Ocupa un asiento del viaje con cada boleto vigente o usado, mientras queden libres.
+     */
+    public function configure(): static
+    {
+        return $this->afterCreating(function (Boleto $boleto): void {
+            if ($boleto->estado_boleto === 'Anulado') {
+                return;
+            }
+
+            $viaje = $boleto->reserva()->firstOrFail()->viaje()->firstOrFail();
+
+            if ($viaje->asientos_disponibles > 0) {
+                $viaje->asignarAsientos([$boleto]);
+            }
+        });
+    }
+
+    /**
      * Define el estado predeterminado del modelo.
      *
      * @return array<string, mixed>

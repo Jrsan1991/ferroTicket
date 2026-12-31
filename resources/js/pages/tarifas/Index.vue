@@ -8,6 +8,8 @@ import {
     store,
     update,
 } from '@/actions/App/Http/Controllers/TarifaController';
+import Cotizador from '@/components/Cotizador.vue';
+import DescuentosLey from '@/components/DescuentosLey.vue';
 import Heading from '@/components/Heading.vue';
 import InputError from '@/components/InputError.vue';
 import { Badge } from '@/components/ui/badge';
@@ -38,12 +40,27 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
-import type { PermisosGestion, RutaOpcion, TarifaDetalle } from '@/types';
+import {
+    clasesVigencia,
+    estadoVigencia,
+    formatearFecha,
+    formatearMoneda,
+    soloFecha,
+} from '@/lib/vigencia';
+import type {
+    PermisosGestion,
+    ReglaDescuento,
+    RutaOpcion,
+    TarifaDetalle,
+} from '@/types';
 
 type Props = {
     tarifas: TarifaDetalle[];
     rutas: RutaOpcion[];
     tiposPasajero: string[];
+    reglas: ReglaDescuento[];
+    categoriasConDescuento: string[];
+    hoy: string;
     permisos: PermisosGestion;
 };
 
@@ -55,6 +72,8 @@ defineOptions({
     },
 });
 
+// Las tarifas vencidas o reemplazadas se consultan solo si se pide el historial.
+const conHistorial = ref(false);
 const busqueda = ref('');
 const filtroRuta = ref<string>('TODAS');
 const tarifaEnEdicion = ref<TarifaDetalle | null>(null);
@@ -84,6 +103,15 @@ const tarifasFiltradas = computed(() => {
             return false;
         }
 
+        if (
+            !conHistorial.value &&
+            !['Vigente', 'Programada'].includes(
+                estadoVigencia(tarifa, props.hoy),
+            )
+        ) {
+            return false;
+        }
+
         if (!termino) {
             return true;
         }
@@ -93,32 +121,6 @@ const tarifasFiltradas = computed(() => {
         );
     });
 });
-
-// Formatea un valor monetario en dólares estadounidenses.
-function formatearMoneda(valor: string): string {
-    return new Intl.NumberFormat('es-EC', {
-        style: 'currency',
-        currency: 'USD',
-    }).format(Number.parseFloat(valor));
-}
-
-// Toma solo la parte de fecha (AAAA-MM-DD) de un valor ISO.
-function soloFecha(fecha: string | null): string {
-    return fecha ? fecha.slice(0, 10) : '';
-}
-
-// Formatea una fecha de vigencia en español sin desfase de zona horaria.
-function formatearFecha(fecha: string | null): string {
-    if (!fecha) {
-        return 'Indefinida';
-    }
-
-    const [anio, mes, dia] = soloFecha(fecha).split('-').map(Number);
-
-    return new Intl.DateTimeFormat('es-EC', { dateStyle: 'medium' }).format(
-        new Date(anio, mes - 1, dia),
-    );
-}
 
 // Abre el formulario vacío para registrar una nueva tarifa.
 function abrirCreacion(): void {
@@ -220,6 +222,16 @@ function confirmarEliminacion(): void {
                             Mostrando {{ tarifasFiltradas.length }} de
                             {{ tarifas.length }} tarifas
                         </CardDescription>
+                        <label class="mt-2 flex items-center gap-2 text-sm">
+                            <Checkbox
+                                :model-value="conHistorial"
+                                data-test="ver-historial"
+                                @update:model-value="
+                                    conHistorial = $event === true
+                                "
+                            />
+                            <span>Ver historial (vencidas y reemplazadas)</span>
+                        </label>
                     </div>
 
                     <div
@@ -345,16 +357,12 @@ function confirmarEliminacion(): void {
                                     <Badge
                                         variant="outline"
                                         :class="
-                                            tarifa.activa
-                                                ? 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300'
-                                                : 'border-zinc-200 bg-zinc-50 text-zinc-600 dark:border-zinc-500/30 dark:bg-zinc-500/10 dark:text-zinc-300'
+                                            clasesVigencia(
+                                                estadoVigencia(tarifa, hoy),
+                                            )
                                         "
                                     >
-                                        {{
-                                            tarifa.activa
-                                                ? 'Activa'
-                                                : 'Inactiva'
-                                        }}
+                                        {{ estadoVigencia(tarifa, hoy) }}
                                     </Badge>
                                 </td>
                                 <td
@@ -395,6 +403,16 @@ function confirmarEliminacion(): void {
             </CardContent>
         </Card>
 
+        <DescuentosLey
+            :reglas="reglas"
+            :categorias="categoriasConDescuento"
+            :hoy="hoy"
+            :permisos="permisos"
+            :con-historial="conHistorial"
+        />
+
+        <Cotizador :rutas="rutas" :tipos-pasajero="tiposPasajero" :hoy="hoy" />
+
         <!-- Diálogo para crear o editar una tarifa -->
         <Dialog v-model:open="dialogoFormularioAbierto">
             <DialogContent class="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
@@ -408,8 +426,9 @@ function confirmarEliminacion(): void {
                             }}
                         </DialogTitle>
                         <DialogDescription>
-                            Al reservar se aplica la tarifa activa más reciente
-                            para la ruta y el tipo de pasajero.
+                            La tarifa Adulto es la base de los descuentos.
+                            Cambiar el precio de una tarifa que ya rigió guarda
+                            una versión nueva y conserva la anterior.
                         </DialogDescription>
                     </DialogHeader>
 

@@ -19,10 +19,25 @@ class AtractivoTuristicoPolicy
 
     /**
      * Determinar si el usuario puede ver el atractivo turístico indicado.
+     *
+     * Lo que no está autorizado solo lo ven su responsable y quien administra el catálogo.
      */
     public function view(Usuario $usuario, AtractivoTuristico $atractivo): bool
     {
-        return true;
+        return $atractivo->estado === AtractivoTuristico::AUTORIZADO
+            || $atractivo->id_usuario === $usuario->id_usuario
+            || $this->gestionar($usuario);
+    }
+
+    /**
+     * Determinar si el usuario administra el catálogo turístico.
+     */
+    public function gestionar(Usuario $usuario): bool
+    {
+        return $usuario->tienePermiso('atractivos.crear')
+            || $usuario->tienePermiso('atractivos.editar')
+            || $usuario->tienePermiso('atractivos.eliminar')
+            || $usuario->tienePermiso('atractivos.acreditar');
     }
 
     /**
@@ -50,7 +65,7 @@ class AtractivoTuristicoPolicy
     }
 
     /**
-     * Determinar si el usuario puede otorgar o revocar la acreditación oficial de atractivos.
+     * Determinar si el usuario puede aprobar, desactivar o devolver a revisión un atractivo.
      */
     public function acreditar(Usuario $usuario): bool
     {

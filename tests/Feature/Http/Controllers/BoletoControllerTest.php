@@ -62,7 +62,7 @@ describe('show', function () {
 
 describe('update', function () {
     it('voids the ticket and releases its seat', function () {
-        $viaje = Viaje::factory()->create(['capacidad_total' => 10, 'asientos_disponibles' => 9]);
+        $viaje = Viaje::factory()->create(['capacidad_total' => 10, 'asientos_disponibles' => 10]);
         $boleto = Boleto::factory()->for(Reserva::factory()->for($viaje)->confirmada())->create();
 
         $this->actingAs(Usuario::factory()->conPermisos(['boletos.anular'])->create())
@@ -74,7 +74,7 @@ describe('update', function () {
     });
 
     it('voids the ticket and redirects back on an Inertia form submission', function () {
-        $viaje = Viaje::factory()->create(['capacidad_total' => 10, 'asientos_disponibles' => 9]);
+        $viaje = Viaje::factory()->create(['capacidad_total' => 10, 'asientos_disponibles' => 10]);
         $boleto = Boleto::factory()->for(Reserva::factory()->for($viaje)->confirmada())->create();
 
         $this->actingAs(Usuario::factory()->conPermisos(['boletos.anular'])->create())

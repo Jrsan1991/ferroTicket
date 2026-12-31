@@ -5,10 +5,16 @@ namespace App\Http\Controllers;
 use App\Models\AtractivoTuristico;
 use App\Models\RutaFerroviaria;
 use App\Models\Usuario;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response as InertiaResponse;
 
@@ -16,15 +22,22 @@ class AtractivoTuristicoController extends Controller
 {
     /**
      * Muestra un listado de los atractivos turísticos.
+     *
+     * Quien no administra el catálogo ve los autorizados y los que tiene a su cargo.
      */
     public function index(Request $request): JsonResponse|InertiaResponse
     {
         Gate::authorize('viewAny', AtractivoTuristico::class);
 
         $usuario = $request->user();
-        $gestiona = $usuario->can('create', AtractivoTuristico::class) || $usuario->tienePermiso('atractivos.editar');
+        $gestiona = $usuario->can('gestionar', AtractivoTuristico::class);
 
-        $atractivos = AtractivoTuristico::with('ruta')->orderBy('nombre_emprendimiento')->get();
+        $atractivos = AtractivoTuristico::with('ruta')
+            ->unless($gestiona, fn (Builder $query) => $query->where(fn (Builder $query) => $query
+                ->where('estado', AtractivoTuristico::AUTORIZADO)
+                ->orWhere('id_usuario', $usuario->id_usuario)))
+            ->orderBy('nombre_emprendimiento')
+            ->get();
 
         if ($request->expectsJson()) {
             return response()->json($atractivos);
@@ -40,6 +53,7 @@ class AtractivoTuristicoController extends Controller
             'usuarios' => $gestiona
                 ? Usuario::orderBy('apellido')->orderBy('nombre')->get(['id_usuario', 'nombre', 'apellido'])
                 : [],
+            'maxImagenes' => AtractivoTuristico::MAX_IMAGENES,
             'permisos' => [
                 'crear' => $usuario->can('create', AtractivoTuristico::class),
                 'editar' => $usuario->tienePermiso('atractivos.editar'),
@@ -72,7 +86,7 @@ class AtractivoTuristicoController extends Controller
     }
 
     /**
-     * Almacena un nuevo atractivo turístico.
+     * Almacena un nuevo atractivo turístico. Nace pendiente de aprobación.
      */
     public function store(Request $request): JsonResponse|RedirectResponse
     {
@@ -80,9 +94,11 @@ class AtractivoTuristicoController extends Controller
 
         $data = $request->validate($this->atractivoRules());
 
-        if ($data['acreditado_oficial'] ?? false) {
+        if (($data['estado'] ?? 'Pendiente') !== 'Pendiente') {
             Gate::authorize('acreditar', AtractivoTuristico::class);
         }
+
+        $data['imagenes'] = $this->guardarImagenes($request);
 
         $atractivo = AtractivoTuristico::create($data)->load('ruta');
 
@@ -101,21 +117,51 @@ class AtractivoTuristicoController extends Controller
     /**
      * Actualiza el atractivo turístico indicado.
      *
-     * Otorgar o revocar la acreditación oficial también requiere el permiso atractivos.acreditar.
+     * Cambiar el estado requiere el permiso atractivos.acreditar. Si se edita un
+     * atractivo autorizado sin ese permiso, vuelve a quedar pendiente de aprobación.
      */
     public function update(Request $request, AtractivoTuristico $atractivo): JsonResponse|RedirectResponse
     {
         Gate::authorize('update', $atractivo);
 
-        $data = $request->validate(
-            collect($this->atractivoRules())->map(fn (array $rules) => ['sometimes', ...$rules])->all(),
-        );
+        $data = $request->validate([
+            ...collect($this->atractivoRules())->map(fn (array $rules) => ['sometimes', ...$rules])->all(),
+            'eliminar_imagenes' => ['sometimes', 'array'],
+            'eliminar_imagenes.*' => ['string'],
+        ]);
 
-        if (array_key_exists('acreditado_oficial', $data) && (bool) $data['acreditado_oficial'] !== $atractivo->acreditado_oficial) {
+        $puedeAprobar = $request->user()->can('acreditar', AtractivoTuristico::class);
+
+        if (isset($data['estado']) && $data['estado'] !== $atractivo->estado) {
             Gate::authorize('acreditar', AtractivoTuristico::class);
         }
 
-        $atractivo->update($data);
+        $actuales = $atractivo->imagenes ?? [];
+        $quitar = array_values(array_intersect($actuales, $data['eliminar_imagenes'] ?? []));
+        $nuevas = count($request->file('imagenes', []));
+
+        if ($nuevas > 0 && count($actuales) - count($quitar) + $nuevas > AtractivoTuristico::MAX_IMAGENES) {
+            throw ValidationException::withMessages([
+                'imagenes' => 'Un emprendimiento admite como máximo '.AtractivoTuristico::MAX_IMAGENES.' imágenes.',
+            ]);
+        }
+
+        $atractivo->fill(Arr::except($data, ['imagenes', 'eliminar_imagenes']));
+
+        if ($quitar !== [] || $nuevas > 0) {
+            $atractivo->imagenes = [...array_values(array_diff($actuales, $quitar)), ...$this->guardarImagenes($request)];
+        }
+
+        $requiereRevision = ! $puedeAprobar
+            && $atractivo->estado === AtractivoTuristico::AUTORIZADO
+            && $atractivo->isDirty();
+
+        if ($requiereRevision) {
+            $atractivo->estado = 'Pendiente';
+        }
+
+        $atractivo->save();
+        Storage::disk('public')->delete($quitar);
 
         if ($request->expectsJson()) {
             return response()->json($atractivo->load('ruta'));
@@ -123,20 +169,23 @@ class AtractivoTuristicoController extends Controller
 
         Inertia::flash('toast', [
             'type' => 'success',
-            'message' => "El atractivo {$atractivo->nombre_emprendimiento} fue actualizado correctamente.",
+            'message' => $requiereRevision
+                ? "Cambios guardados. {$atractivo->nombre_emprendimiento} se publicará de nuevo cuando se apruebe."
+                : "El atractivo {$atractivo->nombre_emprendimiento} fue actualizado correctamente.",
         ]);
 
         return back();
     }
 
     /**
-     * Elimina el atractivo turístico indicado.
+     * Elimina el atractivo turístico indicado y sus imágenes.
      */
     public function destroy(Request $request, AtractivoTuristico $atractivo): JsonResponse|RedirectResponse
     {
         Gate::authorize('delete', $atractivo);
 
         $atractivo->delete();
+        Storage::disk('public')->delete($atractivo->imagenes ?? []);
 
         if ($request->expectsJson()) {
             return response()->json(['mensaje' => 'Atractivo eliminado']);
@@ -145,6 +194,19 @@ class AtractivoTuristicoController extends Controller
         Inertia::flash('toast', ['type' => 'success', 'message' => 'El atractivo fue eliminado correctamente.']);
 
         return to_route('atractivos.index');
+    }
+
+    /**
+     * Guarda en el disco público las imágenes recibidas.
+     *
+     * @return list<string>
+     */
+    protected function guardarImagenes(Request $request): array
+    {
+        return array_values(array_map(
+            fn (UploadedFile $archivo): string => (string) $archivo->store('atractivos', 'public'),
+            $request->file('imagenes', []),
+        ));
     }
 
     /**
@@ -160,7 +222,11 @@ class AtractivoTuristicoController extends Controller
             'nombre_emprendimiento' => ['required', 'string', 'max:120'],
             'categoria' => ['required', 'string', 'max:50'],
             'descripcion' => ['required', 'string'],
-            'acreditado_oficial' => ['sometimes', 'boolean'],
+            'ubicacion' => ['nullable', 'string', 'max:160'],
+            'horario' => ['nullable', 'string', 'max:160'],
+            'estado' => ['sometimes', Rule::in(AtractivoTuristico::ESTADOS)],
+            'imagenes' => ['sometimes', 'array', 'max:'.AtractivoTuristico::MAX_IMAGENES],
+            'imagenes.*' => ['image', 'mimes:jpg,jpeg,png,webp', 'max:1536'],
         ];
     }
 }

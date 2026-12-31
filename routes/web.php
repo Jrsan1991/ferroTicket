@@ -3,13 +3,18 @@
 use App\Http\Controllers\AtractivoTuristicoController;
 use App\Http\Controllers\BitacoraAuditoriaController;
 use App\Http\Controllers\BoletoController;
+use App\Http\Controllers\CapacidadViajeController;
+use App\Http\Controllers\CatalogoTuristicoController;
 use App\Http\Controllers\ConsentimientoController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\EstacionController;
+use App\Http\Controllers\FrecuenciaController;
 use App\Http\Controllers\IncidenciaOperativaController;
 use App\Http\Controllers\MatrizPermisoController;
 use App\Http\Controllers\NotificacionController;
 use App\Http\Controllers\PagoController;
 use App\Http\Controllers\PasajeroController;
+use App\Http\Controllers\ReglaDescuentoController;
 use App\Http\Controllers\ReservaController;
 use App\Http\Controllers\RolController;
 use App\Http\Controllers\RutaFerroviariaController;
@@ -23,6 +28,9 @@ use Illuminate\Foundation\Http\Middleware\HandlePrecognitiveRequests;
 use Illuminate\Support\Facades\Route;
 
 Route::inertia('/', 'Welcome')->name('home');
+
+// Vitrina pública: no requiere cuenta.
+Route::get('catalogo-turistico', CatalogoTuristicoController::class)->name('catalogo.index');
 
 // Fuera del grupo "verified": el segundo factor y el consentimiento se piden antes que cualquier otra cosa.
 Route::middleware('auth')->group(function () {
@@ -54,12 +62,26 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::apiResource('rutas', RutaFerroviariaController::class)
         ->parameters(['rutas' => 'ruta']);
 
+    Route::apiResource('estaciones', EstacionController::class)
+        ->only(['index', 'store', 'update', 'destroy'])
+        ->parameters(['estaciones' => 'estacion']);
+
     Route::apiResource('viajes', ViajeController::class);
+    Route::get('viajes/{viaje}/vagones', [CapacidadViajeController::class, 'show'])->name('viajes.vagones.show');
+    Route::put('viajes/{viaje}/vagones', [CapacidadViajeController::class, 'update'])->name('viajes.vagones.update');
+
+    Route::apiResource('frecuencias', FrecuenciaController::class)
+        ->only(['store', 'destroy']);
 
     Route::apiResource('atractivos', AtractivoTuristicoController::class)
         ->parameters(['atractivos' => 'atractivo']);
 
+    // Debe ir antes del recurso para que "cotizar" no se tome como una tarifa.
+    Route::get('tarifas/cotizar', [TarifaController::class, 'cotizar'])->name('tarifas.cotizar');
     Route::apiResource('tarifas', TarifaController::class);
+    Route::apiResource('reglas-descuento', ReglaDescuentoController::class)
+        ->only(['index', 'store', 'update'])
+        ->parameters(['reglas-descuento' => 'regla']);
 
     Route::resource('reservas', ReservaController::class)
         ->except(['edit', 'destroy'])

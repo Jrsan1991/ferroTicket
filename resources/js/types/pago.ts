@@ -35,3 +35,29 @@ export type PermisosPagos = {
 export type TarifaDetalle = TarifaResumen & {
     ruta?: RutaOpcion;
 };
+
+export type ReglaDescuento = {
+    id_regla: number;
+    tipo_pasajero: string;
+    porcentaje: string;
+    requisito: string | null;
+    fecha_inicio_vigencia: string;
+    fecha_fin_vigencia: string | null;
+    activa: boolean;
+};
+
+export type LineaCotizacion = {
+    tipo_pasajero: string;
+    precio_base: string | null;
+    porcentaje: string | null;
+    precio: string | null;
+    requisito: string | null;
+    cantidad: number;
+    subtotal: string | null;
+};
+
+export type Cotizacion = {
+    fecha: string;
+    categorias: LineaCotizacion[];
+    total: string | null;
+};

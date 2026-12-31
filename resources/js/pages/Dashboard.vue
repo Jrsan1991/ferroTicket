@@ -38,7 +38,7 @@ type Props = {
         reservasConfirmadas: number;
         boletosVigentes: number;
         proximosViajes: number;
-        atractivosAcreditados: number;
+        atractivosAutorizados: number;
         ingresos: number | null;
     };
     proximosViajes: ViajeDetalle[];
@@ -92,9 +92,9 @@ const tarjetas = computed(() => [
         clase: 'text-muted-foreground',
     },
     {
-        titulo: 'Atractivos acreditados',
-        valor: props.indicadores.atractivosAcreditados,
-        detalle: 'Con acreditación oficial',
+        titulo: 'Atractivos autorizados',
+        valor: props.indicadores.atractivosAutorizados,
+        detalle: 'Publicados en la vitrina',
         icono: BadgeCheck,
         clase: 'text-muted-foreground',
     },

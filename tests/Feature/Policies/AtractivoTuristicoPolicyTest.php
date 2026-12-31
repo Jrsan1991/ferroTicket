@@ -3,11 +3,20 @@
 use App\Models\AtractivoTuristico;
 use App\Models\Usuario;
 
-it('lets any authenticated user view attractions', function () {
+it('lets any authenticated user view authorized attractions', function () {
     $usuario = Usuario::factory()->create();
 
     expect($usuario->can('viewAny', AtractivoTuristico::class))->toBeTrue()
-        ->and($usuario->can('view', AtractivoTuristico::factory()->create()))->toBeTrue();
+        ->and($usuario->can('view', AtractivoTuristico::factory()->autorizado()->create()))->toBeTrue();
+});
+
+it('shows a pending attraction only to its owner and to those who manage the catalog', function () {
+    $responsable = Usuario::factory()->create();
+    $atractivo = AtractivoTuristico::factory()->create(['id_usuario' => $responsable->id_usuario]);
+
+    expect($responsable->can('view', $atractivo))->toBeTrue()
+        ->and(Usuario::factory()->conPermisos(['atractivos.editar'])->create()->can('view', $atractivo))->toBeTrue()
+        ->and(Usuario::factory()->create()->can('view', $atractivo))->toBeFalse();
 });
 
 it('lets a role manage attractions only with the matching permission', function (string $habilidad, string $permiso) {

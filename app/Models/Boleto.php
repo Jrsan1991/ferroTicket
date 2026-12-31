@@ -20,6 +20,7 @@ use Illuminate\Support\Str;
  * @property int $id_tarifa
  * @property string $codigo_boleto
  * @property string $precio
+ * @property string $porcentaje_descuento
  * @property string $estado_boleto
  * @property Carbon|null $fecha_emision
  * @property-read Reserva $reserva
@@ -32,6 +33,7 @@ use Illuminate\Support\Str;
     'id_tarifa',
     'codigo_boleto',
     'precio',
+    'porcentaje_descuento',
     'estado_boleto',
     'fecha_emision',
 ])]
@@ -127,7 +129,7 @@ class Boleto extends Model
         DB::transaction(function (): void {
             $this->update(['estado_boleto' => 'Anulado']);
 
-            Viaje::whereKey($this->reserva->id_viaje)->increment('asientos_disponibles');
+            Viaje::whereKey($this->reserva->id_viaje)->lockForUpdate()->firstOrFail()->liberarAsientos([$this->id_boleto]);
         });
     }
 
@@ -140,6 +142,7 @@ class Boleto extends Model
     {
         return [
             'precio' => 'decimal:2',
+            'porcentaje_descuento' => 'decimal:2',
             'fecha_emision' => 'datetime',
         ];
     }

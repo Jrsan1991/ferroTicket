@@ -110,6 +110,7 @@ class ValidacionAbordajeController extends Controller
         return match (true) {
             ! $boleto->estaVigente() => "El boleto está en estado {$boleto->estado_boleto}.",
             $viaje->estado_viaje === 'Cancelado' => 'El viaje fue cancelado.',
+            $viaje->estado_viaje === 'Suspendido' => 'El viaje está suspendido.',
             ! $viaje->fecha_hora_salida->isToday() => "El boleto corresponde al viaje del {$viaje->fecha_hora_salida->format('Y-m-d H:i')}.",
             default => null,
         };

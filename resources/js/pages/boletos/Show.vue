@@ -71,6 +71,14 @@ watchEffect(() => {
 
 const viaje = computed(() => props.boleto.reserva?.viaje);
 const ruta = computed(() => viaje.value?.ruta);
+
+// Paradas entre el origen y el destino, en su orden de recorrido.
+const paradasIntermedias = computed(() =>
+    (ruta.value?.paradas ?? [])
+        .slice(1, -1)
+        .map((parada) => parada.nombre)
+        .join(', '),
+);
 const validaciones = computed(() => props.boleto.validaciones ?? []);
 
 // Determina si el boleto se encuentra vigente para abordar.
@@ -350,13 +358,13 @@ function imprimirBoleto(): void {
                         </div>
 
                         <p
-                            v-if="ruta.paradas_intermedias"
+                            v-if="paradasIntermedias"
                             class="text-xs text-muted-foreground"
                         >
                             <strong class="text-foreground"
                                 >Paradas intermedias:</strong
                             >
-                            {{ ruta.paradas_intermedias }}
+                            {{ paradasIntermedias }}
                         </p>
                     </div>
 
@@ -380,6 +388,14 @@ function imprimirBoleto(): void {
                             </p>
                             <p class="text-lg font-bold text-foreground">
                                 {{ formatearMoneda(boleto.precio) }}
+                            </p>
+                            <p
+                                v-if="Number(boleto.porcentaje_descuento) > 0"
+                                class="text-xs text-muted-foreground"
+                            >
+                                Incluye
+                                {{ Number(boleto.porcentaje_descuento) }} % de
+                                descuento de ley
                             </p>
                         </div>
 

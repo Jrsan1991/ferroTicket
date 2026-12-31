@@ -147,10 +147,14 @@ class Reserva extends Model
         DB::transaction(function (): void {
             $this->update(['estado_reserva' => 'Confirmada', 'fecha_expiracion' => null]);
 
-            $this->boletos()->where('estado_boleto', 'Pendiente')->update([
+            $emitidos = $this->boletos()->where('estado_boleto', 'Pendiente')->pluck('id_boleto')->all();
+
+            $this->boletos()->whereKey($emitidos)->update([
                 'estado_boleto' => 'Emitido',
                 'fecha_emision' => now(),
             ]);
+
+            $this->viaje->venderAsientos($emitidos);
 
             Notificacion::enviar(
                 $this->usuario,
@@ -167,12 +171,14 @@ class Reserva extends Model
     public function cancelar(): void
     {
         DB::transaction(function (): void {
-            $liberados = $this->boletos()
+            $anulados = $this->boletos()
                 ->whereIn('estado_boleto', Boleto::ESTADOS_OCUPAN_ASIENTO)
-                ->update(['estado_boleto' => 'Anulado']);
+                ->pluck('id_boleto')
+                ->all();
 
-            if ($liberados > 0) {
-                Viaje::whereKey($this->id_viaje)->increment('asientos_disponibles', $liberados);
+            if ($anulados !== []) {
+                $this->boletos()->whereKey($anulados)->update(['estado_boleto' => 'Anulado']);
+                Viaje::whereKey($this->id_viaje)->lockForUpdate()->firstOrFail()->liberarAsientos($anulados);
             }
 
             $this->update(['estado_reserva' => 'Cancelada', 'fecha_expiracion' => null]);

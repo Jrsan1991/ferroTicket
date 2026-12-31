@@ -3,10 +3,12 @@
 namespace App\Models;
 
 use Database\Factories\AtractivoTuristicoFactory;
+use Illuminate\Database\Eloquent\Attributes\Appends;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -18,7 +20,11 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string $nombre_emprendimiento
  * @property string $categoria
  * @property string $descripcion
- * @property bool $acreditado_oficial
+ * @property string $estado
+ * @property string|null $ubicacion
+ * @property string|null $horario
+ * @property list<string>|null $imagenes
+ * @property-read list<string> $imagenes_urls
  * @property-read RutaFerroviaria $ruta
  * @property-read Usuario|null $usuario
  */
@@ -29,12 +35,30 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
     'nombre_emprendimiento',
     'categoria',
     'descripcion',
-    'acreditado_oficial',
+    'estado',
+    'ubicacion',
+    'horario',
+    'imagenes',
 ])]
+#[Appends(['imagenes_urls'])]
 class AtractivoTuristico extends Model
 {
     /** @use HasFactory<AtractivoTuristicoFactory> */
     use HasFactory;
+
+    /**
+     * Estados del emprendimiento. Solo los autorizados se publican.
+     *
+     * @var list<string>
+     */
+    public const ESTADOS = ['Pendiente', 'Autorizado', 'Inactivo'];
+
+    public const AUTORIZADO = 'Autorizado';
+
+    /**
+     * Cantidad máxima de imágenes por emprendimiento.
+     */
+    public const MAX_IMAGENES = 5;
 
     /**
      * Valores predeterminados de los atributos del modelo, acordes con los valores por defecto de la base de datos.
@@ -42,7 +66,7 @@ class AtractivoTuristico extends Model
      * @var array<string, mixed>
      */
     protected $attributes = [
-        'acreditado_oficial' => false,
+        'estado' => 'Pendiente',
     ];
 
     /**
@@ -66,14 +90,27 @@ class AtractivoTuristico extends Model
     }
 
     /**
-     * Filtra la consulta para incluir únicamente los atractivos acreditados oficialmente.
+     * Filtra la consulta para incluir únicamente los atractivos autorizados.
      *
      * @param  Builder<AtractivoTuristico>  $query
      */
     #[Scope]
-    protected function acreditados(Builder $query): void
+    protected function autorizados(Builder $query): void
     {
-        $query->where('acreditado_oficial', true);
+        $query->where('estado', self::AUTORIZADO);
+    }
+
+    /**
+     * Direcciones públicas de las imágenes guardadas.
+     *
+     * @return Attribute<list<string>, never>
+     */
+    protected function imagenesUrls(): Attribute
+    {
+        return Attribute::get(fn (): array => array_map(
+            fn (string $archivo): string => asset("storage/{$archivo}"),
+            $this->imagenes ?? [],
+        ));
     }
 
     /**
@@ -84,7 +121,7 @@ class AtractivoTuristico extends Model
     protected function casts(): array
     {
         return [
-            'acreditado_oficial' => 'boolean',
+            'imagenes' => 'array',
         ];
     }
 }

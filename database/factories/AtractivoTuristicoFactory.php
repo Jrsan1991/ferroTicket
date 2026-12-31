@@ -25,17 +25,17 @@ class AtractivoTuristicoFactory extends Factory
             'nombre_emprendimiento' => fake()->company(),
             'categoria' => fake()->randomElement(['Gastronomía', 'Artesanía', 'Hospedaje', 'Turismo comunitario', 'Naturaleza']),
             'descripcion' => fake()->paragraph(),
-            'acreditado_oficial' => false,
+            'estado' => 'Pendiente',
         ];
     }
 
     /**
-     * Indica que el atractivo está acreditado oficialmente.
+     * Indica que el atractivo está autorizado y por tanto publicado.
      */
-    public function acreditado(): static
+    public function autorizado(): static
     {
         return $this->state(fn (array $attributes) => [
-            'acreditado_oficial' => true,
+            'estado' => 'Autorizado',
         ]);
     }
 

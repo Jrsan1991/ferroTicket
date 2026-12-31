@@ -2,6 +2,7 @@
 import { Head, Link } from '@inertiajs/vue3';
 import { dashboard, login } from '@/routes';
 import { register } from '@/routes';
+import { index as catalogo } from '@/routes/catalogo';
 </script>
 
 <template>
@@ -16,6 +17,12 @@ import { register } from '@/routes';
             class="mb-6 w-full max-w-[335px] text-sm not-has-[nav]:hidden lg:max-w-4xl"
         >
             <nav class="flex items-center justify-end gap-4">
+                <Link
+                    :href="catalogo()"
+                    class="inline-block rounded-sm border border-transparent px-5 py-1.5 text-sm leading-normal text-[#1b1b18] hover:border-[#19140035] dark:text-[#EDEDEC] dark:hover:border-[#3E3E3A]"
+                >
+                    Turismo
+                </Link>
                 <Link
                     v-if="$page.props.auth.user"
                     :href="dashboard()"

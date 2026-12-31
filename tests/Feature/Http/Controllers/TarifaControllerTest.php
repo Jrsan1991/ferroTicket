@@ -85,6 +85,94 @@ describe('update', function () {
     });
 });
 
+describe('price history', function () {
+    beforeEach(function () {
+        $this->travelTo('2026-12-31 12:00:00');
+        $this->editor = Usuario::factory()->conPermisos(['tarifas.editar'])->create();
+    });
+
+    it('keeps the previous price and closes it the day before the new one', function () {
+        $tarifa = Tarifa::factory()->create(['precio' => 10, 'fecha_inicio_vigencia' => '2026-01-01']);
+
+        $this->actingAs($this->editor)
+            ->patchJson(route('tarifas.update', $tarifa), ['precio' => 12])
+            ->assertOk()
+            ->assertJsonPath('precio', '12.00')
+            ->assertJsonPath('activa', true);
+
+        expect($tarifa->fresh())
+            ->precio->toBe('10.00')
+            ->activa->toBeTrue()
+            ->fecha_fin_vigencia->toDateString()->toBe('2026-12-30')
+            ->and(Tarifa::latest('id_tarifa')->first()->fecha_inicio_vigencia->toDateString())->toBe('2026-12-31')
+            ->and(Tarifa::count())->toBe(2);
+    });
+
+    it('schedules the new price for a later date without touching the current one', function () {
+        $tarifa = Tarifa::factory()->create(['precio' => 10, 'fecha_inicio_vigencia' => '2026-01-01']);
+
+        $this->actingAs($this->editor)
+            ->patchJson(route('tarifas.update', $tarifa), ['precio' => 12, 'fecha_inicio_vigencia' => '2027-02-01'])
+            ->assertOk();
+
+        $ruta = $tarifa->id_ruta;
+
+        expect(Tarifa::cotizar($ruta, 'Adulto', now())['precio'])->toBe('10.00')
+            ->and(Tarifa::cotizar($ruta, 'Adulto', now()->addMonths(2))['precio'])->toBe('12.00');
+    });
+
+    it('deactivates a price replaced the same day it started', function () {
+        $tarifa = Tarifa::factory()->create(['precio' => 10, 'fecha_inicio_vigencia' => '2026-12-31']);
+
+        $this->actingAs($this->editor)
+            ->patchJson(route('tarifas.update', $tarifa), ['precio' => 11])
+            ->assertOk();
+
+        expect($tarifa->fresh())->activa->toBeFalse()
+            ->and(Tarifa::cotizar($tarifa->id_ruta, 'Adulto', now())['precio'])->toBe('11.00');
+    });
+
+    it('does not rewrite a ticket already sold', function () {
+        $boleto = Boleto::factory()->create(['precio' => 10]);
+
+        $this->actingAs($this->editor)
+            ->patchJson(route('tarifas.update', $boleto->tarifa), ['precio' => 30])
+            ->assertOk();
+
+        expect($boleto->fresh()->precio)->toBe('10.00')
+            ->and($boleto->tarifa->fresh()->precio)->not->toBe('30.00');
+    });
+
+    it('edits in place a fare that has not started yet', function () {
+        $tarifa = Tarifa::factory()->create(['precio' => 10, 'fecha_inicio_vigencia' => '2027-02-01']);
+
+        $this->actingAs($this->editor)
+            ->patchJson(route('tarifas.update', $tarifa), ['precio' => 12])
+            ->assertOk();
+
+        expect($tarifa->fresh()->precio)->toBe('12.00')
+            ->and(Tarifa::count())->toBe(1);
+    });
+
+    it('returns 422 when changing the price of an expired fare', function () {
+        $tarifa = Tarifa::factory()->vencida()->create(['precio' => 10]);
+
+        $this->actingAs($this->editor)
+            ->patchJson(route('tarifas.update', $tarifa), ['precio' => 12])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['precio' => 'Este registro ya no está vigente']);
+
+        expect(Tarifa::count())->toBe(1);
+    });
+
+    it('returns 422 for a price with more than two decimals', function () {
+        $this->actingAs($this->editor)
+            ->patchJson(route('tarifas.update', Tarifa::factory()->create()), ['precio' => '10.555'])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('precio');
+    });
+});
+
 describe('destroy', function () {
     it('deletes a fare without tickets', function () {
         $tarifa = Tarifa::factory()->create();
@@ -142,13 +230,17 @@ describe('inertia views', function () {
             ->put(route('tarifas.update', $tarifa), ['precio' => 15])
             ->assertRedirect(route('tarifas.index'));
 
-        expect($tarifa->fresh()->precio)->toBe('15.00');
+        // La tarifa ya regía: el precio nuevo queda como otra versión.
+        $version = Tarifa::latest('id_tarifa')->first();
+
+        expect($version->precio)->toBe('15.00')
+            ->and($tarifa->fresh()->precio)->toBe('12.50');
 
         $this->actingAs($admin)->from(route('tarifas.index'))
-            ->delete(route('tarifas.destroy', $tarifa))
+            ->delete(route('tarifas.destroy', $version))
             ->assertRedirect(route('tarifas.index'));
 
-        $this->assertModelMissing($tarifa);
+        $this->assertModelMissing($version);
     });
 
     it('keeps the fare and redirects back when deleting one with tickets via browser form', function () {

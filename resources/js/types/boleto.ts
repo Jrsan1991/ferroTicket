@@ -8,9 +8,15 @@ export type RutaFerroviariaResumen = {
     nombre: string;
     estacion_origen: string;
     estacion_destino: string;
-    paradas_intermedias: string | null;
     distancia_km: number;
     estado_ruta: string;
+    paradas?: ParadaResumen[];
+};
+
+export type ParadaResumen = {
+    id_estacion: number;
+    nombre: string;
+    referencia: string | null;
 };
 
 export type ViajeResumen = {
@@ -80,6 +86,7 @@ export type Boleto = {
     id_tarifa: number;
     codigo_boleto: string;
     precio: string;
+    porcentaje_descuento: string;
     estado_boleto: EstadoBoleto;
     fecha_emision: string | null;
     created_at: string;
