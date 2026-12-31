@@ -4,6 +4,7 @@ use App\Models\Reserva;
 use App\Models\RutaFerroviaria;
 use App\Models\Usuario;
 use App\Models\Viaje;
+use Inertia\Testing\AssertableInertia;
 
 it('returns 401 when a guest requests the trips', function () {
     $this->getJson(route('viajes.index'))->assertUnauthorized();
@@ -175,5 +176,70 @@ describe('destroy', function () {
             ->assertForbidden();
 
         $this->assertModelExists($viaje);
+    });
+});
+
+describe('inertia views', function () {
+    it('renders viajes/Index with active routes and permissions', function () {
+        Viaje::factory()->create();
+        $activa = RutaFerroviaria::factory()->create(['estado_ruta' => 'Activa']);
+        RutaFerroviaria::factory()->create(['estado_ruta' => 'Inactiva']);
+
+        $this->actingAs(Usuario::factory()->conPermisos(['viajes.editar'])->create())
+            ->get(route('viajes.index'))
+            ->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->component('viajes/Index')
+                ->has('viajes', 1)
+                ->where('rutas', fn ($rutas) => collect($rutas)->contains('id_ruta', $activa->id_ruta)
+                    && ! collect($rutas)->contains('estado_ruta', 'Inactiva'))
+                ->where('permisos.crear', false)
+                ->where('permisos.editar', true));
+    });
+
+    it('renders viajes/Show with reservation availability', function () {
+        $viaje = Viaje::factory()->create(['asientos_disponibles' => 3]);
+
+        $this->actingAs(Usuario::factory()->create())
+            ->get(route('viajes.show', $viaje))
+            ->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->component('viajes/Show')
+                ->where('viaje.id_viaje', $viaje->id_viaje)
+                ->where('viaje.reservas_count', 0)
+                ->where('puedeReservar', true));
+    });
+
+    it('redirects back after creating and updating via browser forms', function () {
+        $admin = Usuario::factory()->administrador()->create();
+        $ruta = RutaFerroviaria::factory()->create(['estado_ruta' => 'Activa']);
+
+        $this->actingAs($admin)->from(route('viajes.index'))
+            ->post(route('viajes.store'), [
+                'id_ruta' => $ruta->id_ruta,
+                'fecha_hora_salida' => now()->addDay()->toIso8601String(),
+                'capacidad_total' => 40,
+                'precio_base' => 10,
+            ])
+            ->assertRedirect(route('viajes.index'));
+
+        $viaje = Viaje::sole();
+
+        $this->actingAs($admin)->from(route('viajes.index'))
+            ->put(route('viajes.update', $viaje), ['precio_base' => 12])
+            ->assertRedirect(route('viajes.index'));
+
+        expect($viaje->fresh()->precio_base)->toBe('12.00');
+    });
+
+    it('keeps the trip and redirects back when deleting one with reservations via browser form', function () {
+        $reserva = Reserva::factory()->create();
+
+        $this->actingAs(Usuario::factory()->administrador()->create())
+            ->from(route('viajes.index'))
+            ->delete(route('viajes.destroy', $reserva->viaje))
+            ->assertRedirect(route('viajes.index'));
+
+        $this->assertModelExists($reserva->viaje);
     });
 });

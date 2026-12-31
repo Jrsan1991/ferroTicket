@@ -5,6 +5,7 @@ use App\Models\RutaFerroviaria;
 use App\Models\Tarifa;
 use App\Models\Usuario;
 use App\Models\Viaje;
+use Inertia\Testing\AssertableInertia;
 
 it('returns 401 when a guest requests the routes', function () {
     $this->getJson(route('rutas.index'))->assertUnauthorized();
@@ -167,5 +168,78 @@ describe('destroy', function () {
             ->assertForbidden();
 
         $this->assertModelExists($ruta);
+    });
+});
+
+describe('inertia views', function () {
+    it('renders rutas/Index with permissions of the user', function () {
+        $ruta = RutaFerroviaria::factory()->create();
+        Viaje::factory()->for($ruta, 'ruta')->create();
+
+        $this->actingAs(Usuario::factory()->conPermisos(['rutas.crear'])->create())
+            ->get(route('rutas.index'))
+            ->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->component('rutas/Index')
+                ->where('rutas.0.viajes_count', 1)
+                ->where('permisos.crear', true)
+                ->where('permisos.editar', false));
+    });
+
+    it('renders rutas/Show with attractions and upcoming trips', function () {
+        $ruta = RutaFerroviaria::factory()->create();
+        AtractivoTuristico::factory()->for($ruta, 'ruta')->create();
+
+        $this->actingAs(Usuario::factory()->create())
+            ->get(route('rutas.show', $ruta))
+            ->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->component('rutas/Show')
+                ->where('ruta.id_ruta', $ruta->id_ruta)
+                ->has('ruta.atractivos', 1));
+    });
+
+    it('redirects back after creating and updating via browser forms', function () {
+        $admin = Usuario::factory()->administrador()->create();
+        $datos = [
+            'codigo_ruta' => 'R-01',
+            'nombre' => 'Ruta uno',
+            'estacion_origen' => 'Quito',
+            'estacion_destino' => 'Ibarra',
+            'distancia_km' => 120,
+        ];
+
+        $this->actingAs($admin)->from(route('rutas.index'))
+            ->post(route('rutas.store'), $datos)
+            ->assertRedirect(route('rutas.index'));
+
+        $ruta = RutaFerroviaria::where('codigo_ruta', 'R-01')->sole();
+
+        $this->actingAs($admin)->from(route('rutas.index'))
+            ->put(route('rutas.update', $ruta), ['nombre' => 'Ruta dos'])
+            ->assertRedirect(route('rutas.index'));
+
+        expect($ruta->fresh()->nombre)->toBe('Ruta dos');
+    });
+
+    it('keeps the route and redirects back when deleting one with trips via browser form', function () {
+        $viaje = Viaje::factory()->create();
+
+        $this->actingAs(Usuario::factory()->administrador()->create())
+            ->from(route('rutas.index'))
+            ->delete(route('rutas.destroy', $viaje->ruta))
+            ->assertRedirect(route('rutas.index'));
+
+        $this->assertModelExists($viaje->ruta);
+    });
+
+    it('redirects to rutas.index after deleting via browser form', function () {
+        $ruta = RutaFerroviaria::factory()->create();
+
+        $this->actingAs(Usuario::factory()->administrador()->create())
+            ->delete(route('rutas.destroy', $ruta))
+            ->assertRedirect(route('rutas.index'));
+
+        $this->assertModelMissing($ruta);
     });
 });

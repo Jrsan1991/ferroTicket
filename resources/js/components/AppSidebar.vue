@@ -5,14 +5,18 @@ import {
     CalendarCheck,
     FolderGit2,
     LayoutGrid,
+    Route,
     ShieldCheck,
     Ticket,
+    TrainFront,
     Users,
 } from '@lucide/vue';
 import { computed } from 'vue';
 import { index as boletosIndex } from '@/actions/App/Http/Controllers/BoletoController';
 import { index as reservasIndex } from '@/actions/App/Http/Controllers/ReservaController';
 import { index as rolesIndex } from '@/actions/App/Http/Controllers/RolController';
+import { index as rutasIndex } from '@/actions/App/Http/Controllers/RutaFerroviariaController';
+import { index as viajesIndex } from '@/actions/App/Http/Controllers/ViajeController';
 import { index as usuariosIndex } from '@/actions/App/Http/Controllers/UsuarioController';
 import AppLogo from '@/components/AppLogo.vue';
 import NavFooter from '@/components/NavFooter.vue';
@@ -54,6 +58,16 @@ const mainNavItems = computed<NavItem[]>(() => [
         title: 'Dashboard',
         href: dashboard(),
         icon: LayoutGrid,
+    },
+    {
+        title: 'Rutas',
+        href: rutasIndex(),
+        icon: Route,
+    },
+    {
+        title: 'Viajes',
+        href: viajesIndex(),
+        icon: TrainFront,
     },
     {
         title: 'Reservas',

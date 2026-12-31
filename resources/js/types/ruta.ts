@@ -1,0 +1,38 @@
+// Tipos de dominio asociados a RutaFerroviaria y Viaje para las vistas de gestión.
+
+import type { RutaFerroviariaResumen, ViajeResumen } from './boleto';
+
+export type EstadoRuta = 'Activa' | 'Inactiva';
+
+export type EstadoViaje = 'Programado' | 'En curso' | 'Finalizado' | 'Cancelado';
+
+export type AtractivoResumen = {
+    id_atractivo: number;
+    nombre_emprendimiento: string;
+    categoria: string;
+    descripcion: string;
+    acreditado_oficial: boolean;
+};
+
+export type RutaDetalle = Omit<RutaFerroviariaResumen, 'estado_ruta'> & {
+    estado_ruta: EstadoRuta;
+    viajes_count?: number;
+    atractivos?: AtractivoResumen[];
+    viajes?: ViajeResumen[];
+};
+
+export type RutaOpcion = Pick<
+    RutaFerroviariaResumen,
+    'id_ruta' | 'codigo_ruta' | 'nombre' | 'estacion_origen' | 'estacion_destino'
+>;
+
+export type ViajeDetalle = Omit<ViajeResumen, 'estado_viaje'> & {
+    estado_viaje: EstadoViaje;
+    reservas_count?: number;
+};
+
+export type PermisosGestion = {
+    crear: boolean;
+    editar: boolean;
+    eliminar: boolean;
+};

@@ -2,39 +2,69 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\RutaFerroviaria;
 use App\Models\Viaje;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
+use Inertia\Inertia;
+use Inertia\Response as InertiaResponse;
 
 class ViajeController extends Controller
 {
     /**
      * Muestra un listado de los viajes, del más próximo al más lejano.
      */
-    public function index(): JsonResponse
+    public function index(Request $request): JsonResponse|InertiaResponse
     {
         Gate::authorize('viewAny', Viaje::class);
 
-        return response()->json(Viaje::with('ruta')->orderBy('fecha_hora_salida')->get());
+        $viajes = Viaje::with('ruta')->orderBy('fecha_hora_salida')->get();
+
+        if ($request->expectsJson()) {
+            return response()->json($viajes);
+        }
+
+        $usuario = $request->user();
+
+        return Inertia::render('viajes/Index', [
+            'viajes' => $viajes,
+            'rutas' => RutaFerroviaria::activas()->orderBy('nombre')->get(['id_ruta', 'codigo_ruta', 'nombre', 'estacion_origen', 'estacion_destino']),
+            'estados' => $this->estados(),
+            'permisos' => [
+                'crear' => $usuario->can('create', Viaje::class),
+                'editar' => $usuario->tienePermiso('viajes.editar'),
+                'eliminar' => $usuario->tienePermiso('viajes.eliminar'),
+            ],
+        ]);
     }
 
     /**
      * Muestra el viaje indicado.
      */
-    public function show(Viaje $viaje): JsonResponse
+    public function show(Request $request, Viaje $viaje): JsonResponse|InertiaResponse
     {
         Gate::authorize('view', $viaje);
 
-        return response()->json($viaje->load('ruta'));
+        $viaje->load('ruta');
+
+        if ($request->expectsJson()) {
+            return response()->json($viaje);
+        }
+
+        return Inertia::render('viajes/Show', [
+            'viaje' => $viaje->loadCount('reservas'),
+            'puedeReservar' => $viaje->aceptaReservas() && $viaje->asientos_disponibles > 0,
+        ]);
     }
 
     /**
      * Almacena un nuevo viaje.
      */
-    public function store(Request $request): JsonResponse
+    public function store(Request $request): JsonResponse|RedirectResponse
     {
         Gate::authorize('create', Viaje::class);
 
@@ -50,13 +80,21 @@ class ViajeController extends Controller
 
         $data['asientos_disponibles'] ??= $data['capacidad_total'];
 
-        return response()->json(Viaje::create($data)->load('ruta'), 201);
+        $viaje = Viaje::create($data)->load('ruta');
+
+        if ($request->expectsJson()) {
+            return response()->json($viaje, 201);
+        }
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'El viaje fue programado correctamente.']);
+
+        return back();
     }
 
     /**
      * Actualiza el viaje indicado.
      */
-    public function update(Request $request, Viaje $viaje): JsonResponse
+    public function update(Request $request, Viaje $viaje): JsonResponse|RedirectResponse
     {
         Gate::authorize('update', $viaje);
 
@@ -74,23 +112,41 @@ class ViajeController extends Controller
         $this->validarConsistencia($viaje);
         $viaje->save();
 
-        return response()->json($viaje->load('ruta'));
+        if ($request->expectsJson()) {
+            return response()->json($viaje->load('ruta'));
+        }
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'El viaje fue actualizado correctamente.']);
+
+        return back();
     }
 
     /**
      * Elimina el viaje indicado.
      */
-    public function destroy(Viaje $viaje): JsonResponse
+    public function destroy(Request $request, Viaje $viaje): JsonResponse|RedirectResponse
     {
         Gate::authorize('delete', $viaje);
 
         if ($viaje->reservas()->exists()) {
-            return response()->json(['mensaje' => 'El viaje tiene reservas asociadas'], 409);
+            if ($request->expectsJson()) {
+                return response()->json(['mensaje' => 'El viaje tiene reservas asociadas'], 409);
+            }
+
+            Inertia::flash('toast', ['type' => 'error', 'message' => 'No se puede eliminar el viaje porque tiene reservas asociadas.']);
+
+            return back();
         }
 
         $viaje->delete();
 
-        return response()->json(['mensaje' => 'Viaje eliminado']);
+        if ($request->expectsJson()) {
+            return response()->json(['mensaje' => 'Viaje eliminado']);
+        }
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'El viaje fue eliminado correctamente.']);
+
+        return to_route('viajes.index');
     }
 
     /**
