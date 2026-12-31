@@ -5,9 +5,12 @@ namespace App\Http\Controllers;
 use App\Models\BitacoraAuditoria;
 use App\Models\Pasajero;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
+use Inertia\Inertia;
+use Inertia\Response as InertiaResponse;
 
 class PasajeroController extends Controller
 {
@@ -16,29 +19,46 @@ class PasajeroController extends Controller
      *
      * Los usuarios sin el permiso reservas.ver solo obtienen los pasajeros de sus propias reservas.
      */
-    public function index(Request $request): JsonResponse
+    public function index(Request $request): JsonResponse|InertiaResponse
     {
         Gate::authorize('viewAny', Pasajero::class);
 
         $usuario = $request->user();
 
-        return response()->json(
-            Pasajero::with('reserva')
-                ->unless($usuario->tienePermiso('reservas.ver'), fn ($query) => $query
-                    ->whereRelation('reserva', 'id_usuario', $usuario->id_usuario))
-                ->orderBy('apellido')
-                ->get()
-        );
+        $pasajeros = Pasajero::with('reserva')
+            ->unless($usuario->tienePermiso('reservas.ver'), fn ($query) => $query
+                ->whereRelation('reserva', 'id_usuario', $usuario->id_usuario))
+            ->orderBy('apellido')
+            ->get();
+
+        if ($request->expectsJson()) {
+            return response()->json($pasajeros);
+        }
+
+        return Inertia::render('pasajeros/Index', [
+            'pasajeros' => $pasajeros,
+            'puedeVerTodos' => $usuario->tienePermiso('reservas.ver'),
+        ]);
     }
 
     /**
      * Muestra el pasajero indicado junto con su boleto.
      */
-    public function show(Pasajero $pasajero): JsonResponse
+    public function show(Request $request, Pasajero $pasajero): JsonResponse|InertiaResponse
     {
         Gate::authorize('view', $pasajero);
 
-        return response()->json($pasajero->load(['reserva', 'boleto']));
+        $pasajero->load(['reserva.viaje.ruta', 'boleto']);
+
+        if ($request->expectsJson()) {
+            return response()->json($pasajero);
+        }
+
+        return Inertia::render('pasajeros/Show', [
+            'pasajero' => $pasajero,
+            'puedeEditar' => $request->user()->can('update', $pasajero)
+                && $pasajero->reserva->estado_reserva !== 'Cancelada',
+        ]);
     }
 
     /**
@@ -47,7 +67,7 @@ class PasajeroController extends Controller
      * Los pasajeros se crean junto con su reserva y su tipo no puede cambiarse
      * porque determinó la tarifa ya cobrada.
      */
-    public function update(Request $request, Pasajero $pasajero): JsonResponse
+    public function update(Request $request, Pasajero $pasajero): JsonResponse|RedirectResponse
     {
         Gate::authorize('update', $pasajero);
 
@@ -64,7 +84,13 @@ class PasajeroController extends Controller
         ]);
 
         if ($pasajero->reserva->estado_reserva === 'Cancelada') {
-            return response()->json(['mensaje' => 'No se puede modificar un pasajero de una reserva cancelada'], 409);
+            if ($request->expectsJson()) {
+                return response()->json(['mensaje' => 'No se puede modificar un pasajero de una reserva cancelada'], 409);
+            }
+
+            Inertia::flash('toast', ['type' => 'error', 'message' => 'No se puede modificar un pasajero de una reserva cancelada.']);
+
+            return back();
         }
 
         $anteriores = $pasajero->only(array_keys($data));
@@ -72,6 +98,12 @@ class PasajeroController extends Controller
 
         BitacoraAuditoria::registrar('Actualizar', $pasajero, $anteriores, $data);
 
-        return response()->json($pasajero);
+        if ($request->expectsJson()) {
+            return response()->json($pasajero);
+        }
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Los datos del pasajero fueron actualizados correctamente.']);
+
+        return back();
     }
 }

@@ -1,3 +1,4 @@
+export * from './auditoria';
 export * from './auth';
 export * from './boleto';
 export * from './incidencia';

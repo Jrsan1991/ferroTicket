@@ -35,7 +35,7 @@ class Rol extends Model
      */
     public const PERMISOS_DISPONIBLES = [
         'usuarios.ver', 'usuarios.crear', 'usuarios.editar', 'usuarios.eliminar',
-        'roles.ver',
+        'roles.ver', 'bitacora.ver',
         'rutas.crear', 'rutas.editar', 'rutas.eliminar',
         'reservas.ver', 'reservas.editar',
         'boletos.ver', 'boletos.anular',

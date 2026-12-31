@@ -3,9 +3,12 @@ import { Link, usePage } from '@inertiajs/vue3';
 import {
     BookOpen,
     Bell,
+    ClipboardList,
+    ScanLine,
     CalendarCheck,
     CreditCard,
     ShieldAlert,
+    UserRound,
     MapPin,
     FolderGit2,
     LayoutGrid,
@@ -18,14 +21,17 @@ import {
 } from '@lucide/vue';
 import { computed } from 'vue';
 import { index as atractivosIndex } from '@/actions/App/Http/Controllers/AtractivoTuristicoController';
+import { index as bitacoraIndex } from '@/actions/App/Http/Controllers/BitacoraAuditoriaController';
 import { index as boletosIndex } from '@/actions/App/Http/Controllers/BoletoController';
 import { index as incidenciasIndex } from '@/actions/App/Http/Controllers/IncidenciaOperativaController';
 import { index as notificacionesIndex } from '@/actions/App/Http/Controllers/NotificacionController';
 import { index as pagosIndex } from '@/actions/App/Http/Controllers/PagoController';
+import { index as pasajerosIndex } from '@/actions/App/Http/Controllers/PasajeroController';
 import { index as reservasIndex } from '@/actions/App/Http/Controllers/ReservaController';
 import { index as rolesIndex } from '@/actions/App/Http/Controllers/RolController';
 import { index as rutasIndex } from '@/actions/App/Http/Controllers/RutaFerroviariaController';
 import { index as tarifasIndex } from '@/actions/App/Http/Controllers/TarifaController';
+import { index as validacionesIndex } from '@/actions/App/Http/Controllers/ValidacionAbordajeController';
 import { index as viajesIndex } from '@/actions/App/Http/Controllers/ViajeController';
 import { index as usuariosIndex } from '@/actions/App/Http/Controllers/UsuarioController';
 import AppLogo from '@/components/AppLogo.vue';
@@ -62,6 +68,8 @@ function tienePermiso(permiso: string): boolean {
 
 const puedeVerUsuarios = computed(() => tienePermiso('usuarios.ver'));
 const puedeVerRoles = computed(() => tienePermiso('roles.ver'));
+const puedeVerBitacora = computed(() => tienePermiso('bitacora.ver'));
+const puedeVerValidaciones = computed(() => tienePermiso('validaciones.ver'));
 const puedeVerIncidencias = computed(() => tienePermiso('incidencias.ver'));
 
 const mainNavItems = computed<NavItem[]>(() => [
@@ -110,6 +118,29 @@ const mainNavItems = computed<NavItem[]>(() => [
         href: notificacionesIndex(),
         icon: Bell,
     },
+    {
+        title: 'Pasajeros',
+        href: pasajerosIndex(),
+        icon: UserRound,
+    },
+    ...(puedeVerValidaciones.value
+        ? [
+              {
+                  title: 'Validaciones',
+                  href: validacionesIndex(),
+                  icon: ScanLine,
+              },
+          ]
+        : []),
+    ...(puedeVerBitacora.value
+        ? [
+              {
+                  title: 'Bitácora',
+                  href: bitacoraIndex(),
+                  icon: ClipboardList,
+              },
+          ]
+        : []),
     ...(puedeVerIncidencias.value
         ? [
               {

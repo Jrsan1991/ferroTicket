@@ -2,6 +2,7 @@
 
 use App\Models\BitacoraAuditoria;
 use App\Models\Usuario;
+use Inertia\Testing\AssertableInertia;
 
 it('returns 401 when a guest requests the audit log', function () {
     $this->getJson(route('bitacora.index'))->assertUnauthorized();
@@ -34,5 +35,41 @@ describe('show', function () {
             ->getJson(route('bitacora.show', $registro))
             ->assertOk()
             ->assertJsonPath('id_bitacora', $registro->id_bitacora);
+    });
+});
+
+describe('inertia views', function () {
+    it('renders bitacora/Index paginated with filter options', function () {
+        BitacoraAuditoria::factory()->create(['entidad' => 'Viaje']);
+        BitacoraAuditoria::factory()->create(['entidad' => 'Tarifa']);
+
+        $this->actingAs(Usuario::factory()->conPermisos(['bitacora.ver'])->create())
+            ->get(route('bitacora.index', ['entidad' => 'Tarifa']))
+            ->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->component('bitacora/Index')
+                ->has('registros.data', 1)
+                ->where('registros.data.0.entidad', 'Tarifa')
+                ->where('filtros.entidad', 'Tarifa')
+                ->where('entidades', ['Tarifa', 'Viaje'])
+                ->has('usuarios', 2));
+    });
+
+    it('renders bitacora/Show with the audited values', function () {
+        $registro = BitacoraAuditoria::factory()->create();
+
+        $this->actingAs(Usuario::factory()->conPermisos(['bitacora.ver'])->create())
+            ->get(route('bitacora.show', $registro))
+            ->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->component('bitacora/Show')
+                ->where('registro.id_bitacora', $registro->id_bitacora)
+                ->where('registro.valores_nuevos.estado_viaje', 'Programado'));
+    });
+
+    it('returns 403 for the browser page without bitacora.ver', function () {
+        $this->actingAs(Usuario::factory()->create())
+            ->get(route('bitacora.index'))
+            ->assertForbidden();
     });
 });
