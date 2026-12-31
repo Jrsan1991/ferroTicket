@@ -57,10 +57,13 @@ function peticionQueExige(string $permiso): array
             route('atractivos.update', AtractivoTuristico::factory()->create(['estado' => 'Pendiente'])),
             ['estado' => 'Autorizado'],
         ],
+        'ventas.registrar' => ['postJson', route('ventas.store')],
+        // No abre una ruta: amplía cuántos pasajeros admite una orden.
+        'reservas.grupales' => ['postJson', route('reservas.store'), ['pasajeros' => array_fill(0, 11, [])]],
     };
 }
 
-// Matriz esperada de los ocho perfiles: lo que no figura aquí debe responder 403.
+// Matriz esperada de los nueve perfiles: lo que no figura aquí debe responder 403.
 test('each role can do exactly what the permission matrix grants', function (string $nombre, array $concedidos) {
     $this->seed(RolSeeder::class);
     $usuario = Usuario::factory()->for(Rol::where('nombre', $nombre)->sole(), 'rol')->create();
@@ -70,11 +73,16 @@ test('each role can do exactly what the permission matrix grants', function (str
     foreach (Rol::PERMISOS_DISPONIBLES as $permiso) {
         [$metodo, $url, $datos] = [...peticionQueExige($permiso), []];
 
-        $estado = $this->actingAs($usuario)->{$metodo}($url, $datos)->status();
+        $respuesta = $this->actingAs($usuario)->{$metodo}($url, $datos);
+        $estado = $respuesta->status();
 
         expect($estado)->toBeLessThan(500, "{$permiso} respondió {$estado}");
 
-        if ($estado !== 403) {
+        $concedido = $permiso === 'reservas.grupales'
+            ? $respuesta->json('errors.pasajeros') === null
+            : $estado !== 403;
+
+        if ($concedido) {
             $obtenidos[] = $permiso;
         }
     }
@@ -93,7 +101,9 @@ test('each role can do exactly what the permission matrix grants', function (str
     'Seguridad' => ['Seguridad', ['incidencias.ver', 'incidencias.crear', 'incidencias.editar']],
     'Boleteria' => ['Boleteria', [
         'reservas.ver', 'reservas.editar', 'boletos.ver', 'boletos.anular',
-        'pagos.ver', 'pagos.registrar', 'pagos.editar',
+        'pagos.ver', 'pagos.registrar', 'pagos.editar', 'ventas.registrar',
+        // La taquilla también vende grupos, sin tener el permiso de agencia.
+        'reservas.grupales',
     ]],
     'Control' => ['Control', ['boletos.ver', 'validaciones.ver', 'validaciones.registrar', 'incidencias.crear']],
     'Gestor' => ['Gestor', ['reservas.ver', 'boletos.ver', 'pagos.ver']],
@@ -101,4 +111,5 @@ test('each role can do exactly what the permission matrix grants', function (str
         'tarifas.crear', 'tarifas.editar', 'tarifas.eliminar',
         'reservas.ver', 'boletos.ver', 'pagos.ver', 'pagos.registrar', 'pagos.editar',
     ]],
+    'Agencia' => ['Agencia', ['reservas.grupales']],
 ]);

@@ -4,6 +4,7 @@ namespace Database\Factories;
 
 use App\Models\Pasajero;
 use App\Models\Reserva;
+use App\Rules\DocumentoIdentidad;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
@@ -22,9 +23,20 @@ class PasajeroFactory extends Factory
             'id_reserva' => Reserva::factory(),
             'nombre' => fake()->firstName(),
             'apellido' => fake()->lastName(),
-            'identificacion' => fake()->unique()->numerify('##########'),
+            'tipo_documento' => 'Cedula',
+            'identificacion' => fn () => self::cedula(),
             'fecha_nacimiento' => fake()->dateTimeBetween('-70 years', '-18 years')->format('Y-m-d'),
             'tipo_pasajero' => 'Adulto',
         ];
+    }
+
+    /**
+     * Genera una cédula ecuatoriana válida y distinta en cada llamada.
+     */
+    public static function cedula(): string
+    {
+        $base = sprintf('%02d%d%06d', fake()->numberBetween(1, 24), fake()->numberBetween(0, 5), fake()->unique()->numberBetween(0, 999999));
+
+        return $base.DocumentoIdentidad::digitoVerificador($base);
     }
 }

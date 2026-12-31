@@ -2,28 +2,54 @@
 
 namespace App\Models;
 
+use App\Notifications\AvisoOrden;
 use Database\Factories\ReservaFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Hidden;
+use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Attributes\Table;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
 
 /**
+ * Orden de compra de uno o varios pasajeros para un viaje.
+ *
+ * Nace "Pendiente" de pago y retiene sus asientos hasta "fecha_expiracion".
+ * No tiene usuario cuando se compra como invitado o en la taquilla.
+ *
  * @property int $id_reserva
- * @property int $id_usuario
+ * @property int|null $id_usuario
  * @property int $id_viaje
  * @property string $codigo_reserva
  * @property int $cantidad_pasajeros
  * @property string $monto_total
  * @property string $estado_reserva
  * @property Carbon|null $fecha_expiracion
- * @property-read Usuario $usuario
+ * @property string $canal
+ * @property string $tipo_orden
+ * @property string $subtotal
+ * @property string $total_descuento
+ * @property string $porcentaje_impuesto
+ * @property string $monto_impuesto
+ * @property string|null $nombre_contacto
+ * @property string|null $correo_contacto
+ * @property string|null $telefono_contacto
+ * @property string|null $version_politica
+ * @property Carbon|null $politica_aceptada_en
+ * @property string|null $ip_consentimiento
+ * @property Carbon|null $created_at
+ * @property-read Usuario|null $usuario
  * @property-read Viaje $viaje
+ * @property-read Venta|null $venta
  */
 #[Table('reservas', key: 'id_reserva')]
 #[Fillable([
@@ -34,7 +60,20 @@ use Illuminate\Support\Str;
     'monto_total',
     'estado_reserva',
     'fecha_expiracion',
+    'canal',
+    'tipo_orden',
+    'subtotal',
+    'total_descuento',
+    'porcentaje_impuesto',
+    'monto_impuesto',
+    'nombre_contacto',
+    'correo_contacto',
+    'telefono_contacto',
+    'version_politica',
+    'politica_aceptada_en',
+    'ip_consentimiento',
 ])]
+#[Hidden(['ip_consentimiento'])]
 class Reserva extends Model
 {
     /** @use HasFactory<ReservaFactory> */
@@ -44,6 +83,16 @@ class Reserva extends Model
      * Minutos durante los cuales una reserva pendiente retiene sus asientos antes de expirar.
      */
     public const MINUTOS_EXPIRACION = 30;
+
+    /**
+     * Valores predeterminados de los atributos del modelo, acordes con los valores por defecto de la base de datos.
+     *
+     * @var array<string, mixed>
+     */
+    protected $attributes = [
+        'canal' => 'Web',
+        'tipo_orden' => 'Individual',
+    ];
 
     /**
      * Obtiene el usuario que realizó la reserva.
@@ -66,13 +115,13 @@ class Reserva extends Model
     }
 
     /**
-     * Obtiene los pasajeros que viajan con esta reserva.
+     * Obtiene los pasajeros que viajan con esta reserva, en el orden en que se registraron.
      *
      * @return HasMany<Pasajero, $this>
      */
     public function pasajeros(): HasMany
     {
-        return $this->hasMany(Pasajero::class, 'id_reserva', 'id_reserva');
+        return $this->hasMany(Pasajero::class, 'id_reserva', 'id_reserva')->orderBy('id_pasajero');
     }
 
     /**
@@ -93,6 +142,16 @@ class Reserva extends Model
     public function pagos(): HasMany
     {
         return $this->hasMany(Pago::class, 'id_reserva', 'id_reserva');
+    }
+
+    /**
+     * Obtiene la venta registrada al pagarse la reserva.
+     *
+     * @return HasOne<Venta, $this>
+     */
+    public function venta(): HasOne
+    {
+        return $this->hasOne(Venta::class, 'id_reserva', 'id_reserva');
     }
 
     /**
@@ -124,6 +183,29 @@ class Reserva extends Model
     }
 
     /**
+     * Determina si la orden todavía puede corregirse: pendiente, vigente y sin pagos registrados.
+     */
+    public function admiteCambios(): bool
+    {
+        return $this->estaPendiente()
+            && ! $this->haExpirado()
+            && ! $this->pagos()->whereIn('estado_pago', Pago::ESTADOS_QUE_CUENTAN)->exists();
+    }
+
+    /**
+     * Filtra las reservas cuyo plazo de pago venció sin ningún pago recibido ni por verificar.
+     *
+     * @param  Builder<Reserva>  $query
+     */
+    #[Scope]
+    protected function vencidas(Builder $query): void
+    {
+        $query->where('estado_reserva', 'Pendiente')
+            ->where('fecha_expiracion', '<=', now())
+            ->whereDoesntHave('pagos', fn (Builder $pagos) => $pagos->whereIn('estado_pago', Pago::ESTADOS_QUE_CUENTAN));
+    }
+
+    /**
      * Obtiene el monto total ya pagado mediante pagos aprobados.
      */
     public function montoPagado(): float
@@ -140,7 +222,7 @@ class Reserva extends Model
     }
 
     /**
-     * Confirma la reserva, emite sus boletos y notifica al usuario.
+     * Confirma la reserva, emite sus boletos, registra la venta y avisa al titular.
      */
     public function confirmar(): void
     {
@@ -155,18 +237,20 @@ class Reserva extends Model
             ]);
 
             $this->viaje->venderAsientos($emitidos);
+            $this->registrarVenta();
 
-            Notificacion::enviar(
-                $this->usuario,
+            $codigos = $this->boletos()->where('estado_boleto', 'Emitido')->pluck('codigo_boleto')->implode(', ');
+
+            $this->notificarTitular(
                 'Reserva confirmada',
                 "Tu reserva {$this->codigo_reserva} fue confirmada y tus boletos ya fueron emitidos.",
-                'Reserva',
+                ["Boletos: {$codigos}"],
             );
         });
     }
 
     /**
-     * Cancela la reserva, anula sus boletos sin usar y libera sus asientos.
+     * Cancela la reserva, anula sus boletos sin usar, libera sus asientos y anula la venta.
      */
     public function cancelar(): void
     {
@@ -181,8 +265,70 @@ class Reserva extends Model
                 Viaje::whereKey($this->id_viaje)->lockForUpdate()->firstOrFail()->liberarAsientos($anulados);
             }
 
+            $this->venta()->update(['estado' => 'Anulada']);
             $this->update(['estado_reserva' => 'Cancelada', 'fecha_expiracion' => null]);
+
+            // Sin viaje no hay razón para conservar los documentos de respaldo.
+            $this->pasajeros()->whereNotNull('documento_respaldo')->get()->each->borrarRespaldo();
         });
+    }
+
+    /**
+     * Nombre de quien hizo la compra, tenga o no cuenta.
+     */
+    public function nombreTitular(): string
+    {
+        return $this->usuario->name ?? $this->nombre_contacto ?? 'Invitado';
+    }
+
+    /**
+     * Enlace firmado con el que un invitado gestiona su orden sin tener cuenta.
+     *
+     * Caduca el día siguiente al viaje, porque la página muestra datos personales.
+     */
+    public function urlInvitado(string $nombreRuta = 'ordenes.show'): string
+    {
+        return URL::temporarySignedRoute(
+            $nombreRuta,
+            $this->viaje->fecha_hora_salida->copy()->addDay(),
+            ['reserva' => $this->codigo_reserva],
+        );
+    }
+
+    /**
+     * Avisa al titular: dentro de la aplicación si tiene cuenta, por correo si compró como invitado.
+     *
+     * @param  list<string>  $detalles  Líneas adicionales para el correo del invitado.
+     */
+    public function notificarTitular(string $titulo, string $mensaje, array $detalles = []): void
+    {
+        if ($this->usuario !== null) {
+            Notificacion::enviar($this->usuario, $titulo, $mensaje, 'Reserva');
+
+            return;
+        }
+
+        if ($this->correo_contacto !== null) {
+            Notification::route('mail', $this->correo_contacto)
+                ->notify(new AvisoOrden($titulo, [$mensaje, ...$detalles], $this->urlInvitado()));
+        }
+    }
+
+    /**
+     * Anota el canal, quien cobró y el medio de pago de la reserva pagada.
+     */
+    protected function registrarVenta(): void
+    {
+        $pago = $this->pagos()->where('estado_pago', 'Aprobado')->latest('id_pago')->first();
+
+        $this->venta()->updateOrCreate([], [
+            'canal' => $this->canal,
+            'id_operador' => $pago?->id_usuario,
+            'metodo_pago' => $pago?->metodo_pago,
+            'monto' => $this->monto_total,
+            'estado' => 'Registrada',
+            'fecha_venta' => now(),
+        ]);
     }
 
     /**
@@ -195,7 +341,12 @@ class Reserva extends Model
         return [
             'cantidad_pasajeros' => 'integer',
             'monto_total' => 'decimal:2',
+            'subtotal' => 'decimal:2',
+            'total_descuento' => 'decimal:2',
+            'porcentaje_impuesto' => 'decimal:2',
+            'monto_impuesto' => 'decimal:2',
             'fecha_expiracion' => 'datetime',
+            'politica_aceptada_en' => 'datetime',
         ];
     }
 }

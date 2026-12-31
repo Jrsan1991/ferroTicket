@@ -262,10 +262,13 @@ function formatearFechaHora(fecha: string): string {
                                     {{ reserva.viaje?.ruta?.estacion_origen }}
                                     →
                                     {{ reserva.viaje?.ruta?.estacion_destino }}
-                                    <template
-                                        v-if="alcanceGlobal && reserva.usuario"
-                                    >
-                                        · {{ reserva.usuario.name }}
+                                    <template v-if="alcanceGlobal">
+                                        ·
+                                        {{
+                                            reserva.usuario?.name ??
+                                            reserva.nombre_contacto ??
+                                            'Invitado'
+                                        }}
                                     </template>
                                 </div>
                             </div>

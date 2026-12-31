@@ -390,6 +390,14 @@ function imprimirBoleto(): void {
                                 {{ formatearMoneda(boleto.precio) }}
                             </p>
                             <p
+                                v-if="boleto.asiento"
+                                class="text-sm font-medium text-foreground"
+                                data-test="asiento-boleto"
+                            >
+                                Vagón {{ boleto.asiento.vagon?.numero }},
+                                asiento {{ boleto.asiento.numero }}
+                            </p>
+                            <p
                                 v-if="Number(boleto.porcentaje_descuento) > 0"
                                 class="text-xs text-muted-foreground"
                             >
@@ -512,7 +520,12 @@ function imprimirBoleto(): void {
 
                         <div>
                             <dt class="text-xs text-muted-foreground">
-                                Identificación
+                                {{
+                                    boleto.pasajero.tipo_documento ===
+                                    'Pasaporte'
+                                        ? 'Pasaporte'
+                                        : 'Cédula'
+                                }}
                             </dt>
                             <dd
                                 class="mt-0.5 font-mono font-medium text-foreground"

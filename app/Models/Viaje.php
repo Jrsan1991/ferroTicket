@@ -130,6 +130,21 @@ class Viaje extends Model
     }
 
     /**
+     * Añade "cupos_libres": los asientos libres que además nadie tiene retenidos en este momento.
+     *
+     * Es una sola consulta de lectura, sin bloqueos, apoyada en los índices del inventario.
+     *
+     * @param  Builder<Viaje>  $query
+     */
+    #[Scope]
+    protected function conCuposLibres(Builder $query): void
+    {
+        $query->withCount(['asientos as cupos_libres' => fn (Builder $asientos) => $asientos
+            ->where('estado', InventarioAsiento::LIBRE)
+            ->whereNotIn('id_asiento', ReservaTemporal::query()->vigentes()->select('id_asiento'))]);
+    }
+
+    /**
      * Filtra los viajes en curso y los programados o suspendidos que aún no han salido.
      *
      * @param  Builder<Viaje>  $query

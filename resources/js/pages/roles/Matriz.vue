@@ -48,6 +48,7 @@ const NOMBRES_MODULOS: Record<string, string> = {
     tarifas: 'Tarifas',
     usuarios: 'Usuarios',
     validaciones: 'Validación de abordaje',
+    ventas: 'Taquilla y ventas',
     viajes: 'Viajes',
 };
 

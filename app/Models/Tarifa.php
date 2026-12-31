@@ -102,35 +102,88 @@ class Tarifa extends Model
     }
 
     /**
-     * Calcula cuánto paga una categoría en una ruta en la fecha del viaje.
+     * Precio de cada categoría para quien compra, con el requisito del descuento si lo tiene.
      *
-     * Toma el menor entre la tarifa propia de la categoría y la tarifa base con su
-     * descuento de ley. El cálculo se hace en centavos y redondea hacia arriba la mitad.
+     * @return array<int, array{tipo_pasajero: string, precio: string, porcentaje: string, requisito: string|null}>
+     */
+    public static function categoriasALaVenta(int $idRuta, CarbonInterface $fecha): array
+    {
+        $requisitos = ReglaDescuento::query()->vigentes($fecha)->pluck('requisito', 'tipo_pasajero');
+        $categorias = [];
+
+        foreach (static::cotizarCategorias($idRuta, $fecha) as $tipo => $cotizacion) {
+            $categorias[] = [
+                'tipo_pasajero' => $tipo,
+                'precio' => $cotizacion['precio'],
+                'porcentaje' => $cotizacion['porcentaje'],
+                'requisito' => $requisitos->get($tipo),
+            ];
+        }
+
+        return $categorias;
+    }
+
+    /**
+     * Calcula cuánto paga una categoría en una ruta en la fecha del viaje.
      *
      * @return array{tarifa: Tarifa, precio_base: string, porcentaje: string, precio: string, centavos: int}|null
      */
     public static function cotizar(int $idRuta, string $tipoPasajero, CarbonInterface $fecha): ?array
     {
-        $propia = static::vigentePara($idRuta, $tipoPasajero, $fecha);
-        $cotizacion = $propia === null ? null : static::armarCotizacion($propia, self::aCentesimas($propia->precio), 0);
+        return static::cotizarCategorias($idRuta, $fecha)[$tipoPasajero] ?? null;
+    }
 
-        if ($tipoPasajero === self::TIPO_BASE) {
-            return $cotizacion;
+    /**
+     * Calcula cuánto paga cada categoría en una ruta en la fecha del viaje.
+     *
+     * Toma el menor entre la tarifa propia de la categoría y la tarifa base con su
+     * descuento de ley. El cálculo se hace en centavos y redondea hacia arriba la mitad.
+     * Las categorías sin precio en esa fecha no aparecen.
+     *
+     * @return array<string, array{tarifa: Tarifa, precio_base: string, porcentaje: string, precio: string, centavos: int}>
+     */
+    public static function cotizarCategorias(int $idRuta, CarbonInterface $fecha): array
+    {
+        $tarifas = static::query()
+            ->where('id_ruta', $idRuta)
+            ->vigentes($fecha)
+            ->latest('fecha_inicio_vigencia')
+            ->latest('id_tarifa')
+            ->get()
+            ->unique('tipo_pasajero')
+            ->keyBy('tipo_pasajero');
+
+        $reglas = ReglaDescuento::query()
+            ->vigentes($fecha)
+            ->latest('fecha_inicio_vigencia')
+            ->latest('id_regla')
+            ->get()
+            ->unique('tipo_pasajero')
+            ->keyBy('tipo_pasajero');
+
+        $base = $tarifas->get(self::TIPO_BASE);
+        $cotizaciones = [];
+
+        foreach (self::TIPOS_PASAJERO as $tipo) {
+            $propia = $tarifas->get($tipo);
+            $cotizacion = $propia === null ? null : static::armarCotizacion($propia, self::aCentesimas($propia->precio), 0);
+            $regla = $tipo === self::TIPO_BASE ? null : $reglas->get($tipo);
+
+            if ($regla !== null && $base !== null) {
+                $puntosBasicos = self::aCentesimas($regla->porcentaje);
+                $conDescuento = intdiv(self::aCentesimas($base->precio) * (10000 - $puntosBasicos) + 5000, 10000);
+
+                if ($cotizacion === null || $cotizacion['centavos'] >= $conDescuento) {
+                    $cotizacion = static::armarCotizacion($base, $conDescuento, $puntosBasicos);
+                }
+            }
+
+            if ($cotizacion !== null) {
+                $cotizaciones[$tipo] = $cotizacion;
+            }
         }
 
-        $regla = ReglaDescuento::vigentePara($tipoPasajero, $fecha);
-        $base = $regla === null ? null : static::vigentePara($idRuta, self::TIPO_BASE, $fecha);
-
-        if ($regla === null || $base === null) {
-            return $cotizacion;
-        }
-
-        $puntosBasicos = self::aCentesimas($regla->porcentaje);
-        $conDescuento = intdiv(self::aCentesimas($base->precio) * (10000 - $puntosBasicos) + 5000, 10000);
-
-        return $cotizacion !== null && $cotizacion['centavos'] < $conDescuento
-            ? $cotizacion
-            : static::armarCotizacion($base, $conDescuento, $puntosBasicos);
+        return $cotizaciones;
     }
 
     /**
@@ -144,7 +197,7 @@ class Tarifa extends Model
     /**
      * Convierte un decimal de dos cifras a centésimas enteras, sin arrastrar errores de coma flotante.
      */
-    protected static function aCentesimas(string $valor): int
+    public static function aCentesimas(string $valor): int
     {
         return (int) round((float) $valor * 100);
     }

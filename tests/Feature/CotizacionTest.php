@@ -112,12 +112,13 @@ it('charges the discounted price when booking and records the percentage', funct
     $viaje = Viaje::factory()->for($this->ruta, 'ruta')->create();
     $pasajero = fn (string $identificacion, string $tipo): array => [
         'nombre' => 'Ana', 'apellido' => 'Paz', 'identificacion' => $identificacion, 'tipo_pasajero' => $tipo,
+        'fecha_nacimiento' => now()->subYears($tipo === 'Nino' ? 8 : 30)->toDateString(),
     ];
 
     $this->actingAs(Usuario::factory()->create())
         ->postJson(route('reservas.store'), [
             'id_viaje' => $viaje->id_viaje,
-            'pasajeros' => [$pasajero('1001', 'Adulto'), $pasajero('1002', 'Nino')],
+            'pasajeros' => [$pasajero('1100000007', 'Adulto'), $pasajero('1100000015', 'Nino')],
         ])
         ->assertCreated()
         ->assertJsonPath('monto_total', '15.02')

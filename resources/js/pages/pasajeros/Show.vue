@@ -5,6 +5,7 @@ import { ref, watchEffect } from 'vue';
 import { show as mostrarBoleto } from '@/actions/App/Http/Controllers/BoletoController';
 import {
     index,
+    respaldo,
     show,
     update,
 } from '@/actions/App/Http/Controllers/PasajeroController';
@@ -25,6 +26,14 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from '@/components/ui/select';
+import { etiquetaCategoria, etiquetaDocumento } from '@/lib/compra';
 import type { BreadcrumbItem, PasajeroDetalle } from '@/types';
 
 type Props = {
@@ -114,14 +123,34 @@ const fechaMaximaNacimiento = (() => {
             </CardHeader>
             <CardContent class="grid gap-3 text-sm sm:grid-cols-2">
                 <div class="flex justify-between">
-                    <span class="text-muted-foreground">Identificación</span>
+                    <span class="text-muted-foreground">
+                        {{
+                            etiquetaDocumento(
+                                pasajero.tipo_documento ?? 'Cedula',
+                            )
+                        }}
+                    </span>
                     <span>{{ pasajero.identificacion }}</span>
                 </div>
                 <div class="flex justify-between">
                     <span class="text-muted-foreground">Tipo</span>
                     <Badge variant="secondary">{{
-                        pasajero.tipo_pasajero
+                        etiquetaCategoria(pasajero.tipo_pasajero)
                     }}</Badge>
+                </div>
+                <div
+                    v-if="pasajero.tiene_respaldo"
+                    class="flex justify-between sm:col-span-2"
+                >
+                    <span class="text-muted-foreground"
+                        >Respaldo del descuento</span
+                    >
+                    <a
+                        :href="respaldo.url(pasajero.id_pasajero)"
+                        class="underline underline-offset-4"
+                    >
+                        Descargar documento
+                    </a>
                 </div>
                 <div class="flex justify-between sm:col-span-2">
                     <span class="text-muted-foreground"
@@ -215,8 +244,35 @@ const fechaMaximaNacimiento = (() => {
                             <InputError :message="errors.apellido" />
                         </div>
                         <div class="grid gap-2">
+                            <Label for="pasajero-tipo-documento"
+                                >Documento *</Label
+                            >
+                            <Select
+                                name="tipo_documento"
+                                :default-value="
+                                    pasajero.tipo_documento ?? 'Cedula'
+                                "
+                            >
+                                <SelectTrigger
+                                    id="pasajero-tipo-documento"
+                                    class="w-full"
+                                >
+                                    <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="Cedula">
+                                        Cédula
+                                    </SelectItem>
+                                    <SelectItem value="Pasaporte">
+                                        Pasaporte
+                                    </SelectItem>
+                                </SelectContent>
+                            </Select>
+                            <InputError :message="errors.tipo_documento" />
+                        </div>
+                        <div class="grid gap-2">
                             <Label for="pasajero-identificacion"
-                                >Identificación *</Label
+                                >Número de documento *</Label
                             >
                             <Input
                                 id="pasajero-identificacion"

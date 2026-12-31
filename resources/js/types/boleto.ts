@@ -33,7 +33,8 @@ export type ViajeResumen = {
 
 export type ReservaResumen = {
     id_reserva: number;
-    id_usuario: number;
+    // Nulo cuando se compró sin cuenta o en la taquilla.
+    id_usuario: number | null;
     id_viaje: number;
     codigo_reserva: string;
     cantidad_pasajeros: number;
@@ -48,7 +49,9 @@ export type PasajeroResumen = {
     id_reserva: number;
     nombre: string;
     apellido: string;
+    tipo_documento?: 'Cedula' | 'Pasaporte';
     identificacion: string;
+    tiene_respaldo?: boolean;
     fecha_nacimiento: string | null;
     tipo_pasajero: string;
 };
@@ -92,6 +95,11 @@ export type Boleto = {
     created_at: string;
     updated_at: string;
     pasajero?: PasajeroResumen;
+    asiento?: {
+        id_asiento: number;
+        numero: number;
+        vagon?: { numero: number };
+    } | null;
     tarifa?: TarifaResumen;
     reserva?: ReservaResumen;
     validaciones?: ValidacionAbordajeItem[];

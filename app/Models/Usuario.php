@@ -197,6 +197,24 @@ class Usuario extends Authenticatable implements MustVerifyEmail, PasskeyUser
     }
 
     /**
+     * Determina si compra como agencia autorizada a vender cupos en grupo.
+     */
+    public function esAgencia(): bool
+    {
+        return ! $this->esAdministrador() && $this->tienePermiso('reservas.grupales');
+    }
+
+    /**
+     * Cuántos pasajeros puede incluir en una sola orden.
+     */
+    public function maximoPasajeros(): int
+    {
+        return (int) config($this->tienePermiso('reservas.grupales') || $this->tienePermiso('ventas.registrar')
+            ? 'ferrocarril.max_pasajeros_grupo'
+            : 'ferrocarril.max_pasajeros');
+    }
+
+    /**
      * Determina si la cuenta debe confirmar un segundo factor para usar la aplicación.
      */
     public function requiereSegundoFactor(): bool

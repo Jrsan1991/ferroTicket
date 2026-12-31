@@ -68,6 +68,7 @@ class Rol extends Model
         'incidencias.ver', 'incidencias.crear', 'incidencias.editar', 'incidencias.eliminar',
         'notificaciones.enviar',
         'atractivos.crear', 'atractivos.editar', 'atractivos.eliminar', 'atractivos.acreditar',
+        'ventas.registrar', 'reservas.grupales',
     ];
 
     /**

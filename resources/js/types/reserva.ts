@@ -22,6 +22,15 @@ export type PagoResumen = {
 
 export type Reserva = Omit<ReservaResumen, 'estado_reserva'> & {
     estado_reserva: EstadoReserva;
+    canal?: string;
+    tipo_orden?: string;
+    subtotal?: string;
+    total_descuento?: string;
+    porcentaje_impuesto?: string;
+    monto_impuesto?: string;
+    nombre_contacto?: string | null;
+    correo_contacto?: string | null;
+    telefono_contacto?: string | null;
     created_at: string;
     updated_at: string;
     usuario?: {

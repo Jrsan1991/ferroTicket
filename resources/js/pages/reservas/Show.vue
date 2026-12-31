@@ -8,6 +8,10 @@ import {
     update,
 } from '@/actions/App/Http/Controllers/ReservaController';
 import { show as mostrarBoleto } from '@/actions/App/Http/Controllers/BoletoController';
+import { respaldo } from '@/actions/App/Http/Controllers/PasajeroController';
+import { actualizarPasajeros } from '@/actions/App/Http/Controllers/ReservaController';
+import EditorPasajeros from '@/components/compra/EditorPasajeros.vue';
+import ResumenImportes from '@/components/compra/ResumenImportes.vue';
 import Heading from '@/components/Heading.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -27,16 +31,32 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
-import type { BreadcrumbItem, EstadoReserva, Reserva } from '@/types';
+import {
+    clasesEstadoReserva,
+    etiquetaCategoria,
+    etiquetaDocumento,
+} from '@/lib/compra';
+import type {
+    BreadcrumbItem,
+    Importes,
+    PasajeroFormulario,
+    PasajeroResumen,
+    Reserva,
+    TarifaCategoria,
+} from '@/types';
 
 type Props = {
     reserva: Reserva;
     puedeCancelar: boolean;
+    puedeCorregir: boolean;
+    tarifas: TarifaCategoria[];
+    categoriasConRespaldo: string[];
 };
 
 const props = defineProps<Props>();
 
 const dialogoCancelarAbierto = ref(false);
+const editando = ref(false);
 
 // Actualiza las migas de pan del layout con el código de la reserva actual.
 watchEffect(() => {
@@ -59,17 +79,54 @@ const pasajeros = computed(() => props.reserva.pasajeros ?? []);
 const boletos = computed(() => props.reserva.boletos ?? []);
 const pagos = computed(() => props.reserva.pagos ?? []);
 
-// Devuelve las clases visuales correspondientes a cada estado de la reserva.
-function clasesEstado(estado: EstadoReserva): string {
-    switch (estado) {
-        case 'Confirmada':
-            return 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300';
-        case 'Pendiente':
-            return 'border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300';
-        case 'Cancelada':
-            return 'border-red-200 bg-red-50 text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300';
-    }
+function boletoDe(pasajero: PasajeroResumen) {
+    return boletos.value.find(
+        (boleto) => boleto.id_pasajero === pasajero.id_pasajero,
+    );
 }
+
+function asientoDe(pasajero: PasajeroResumen): string {
+    const asiento = boletoDe(pasajero)?.asiento;
+
+    return asiento
+        ? `Vagón ${asiento.vagon?.numero}, asiento ${asiento.numero}`
+        : 'Sin asiento';
+}
+
+const asientos = computed(() =>
+    Object.fromEntries(
+        pasajeros.value.map((pasajero) => [
+            pasajero.id_pasajero,
+            asientoDe(pasajero),
+        ]),
+    ),
+);
+
+const pasajerosEditables = computed<PasajeroFormulario[]>(() =>
+    pasajeros.value.map((pasajero) => ({
+        id_pasajero: pasajero.id_pasajero,
+        tipo_documento: pasajero.tipo_documento ?? 'Cedula',
+        identificacion: pasajero.identificacion,
+        nombre: pasajero.nombre,
+        apellido: pasajero.apellido,
+        fecha_nacimiento: pasajero.fecha_nacimiento?.slice(0, 10) ?? '',
+        tipo_pasajero: pasajero.tipo_pasajero,
+        respaldo: null,
+        tiene_respaldo: pasajero.tiene_respaldo,
+    })),
+);
+
+const importes = computed<Importes | null>(() =>
+    props.reserva.subtotal === undefined
+        ? null
+        : {
+              subtotal: props.reserva.subtotal,
+              total_descuento: props.reserva.total_descuento ?? '0.00',
+              porcentaje_impuesto: props.reserva.porcentaje_impuesto ?? '0.00',
+              monto_impuesto: props.reserva.monto_impuesto ?? '0.00',
+              monto_total: props.reserva.monto_total,
+          },
+);
 
 // Formatea un valor monetario en dólares estadounidenses.
 function formatearMoneda(valor: string): string {
@@ -143,27 +200,41 @@ function formatearFechaHora(fecha: string | null | undefined): string {
                         <span class="text-muted-foreground">Estado</span>
                         <Badge
                             variant="outline"
-                            :class="clasesEstado(reserva.estado_reserva)"
+                            :class="clasesEstadoReserva(reserva.estado_reserva)"
                         >
                             {{ reserva.estado_reserva }}
                         </Badge>
-                    </div>
-                    <div class="flex items-center justify-between">
-                        <span class="text-muted-foreground">Total</span>
-                        <span class="font-semibold">{{
-                            formatearMoneda(reserva.monto_total)
-                        }}</span>
                     </div>
                     <div class="flex items-center justify-between">
                         <span class="text-muted-foreground">Pasajeros</span>
                         <span>{{ reserva.cantidad_pasajeros }}</span>
                     </div>
                     <div
-                        v-if="reserva.usuario"
-                        class="flex items-center justify-between"
+                        v-if="reserva.usuario || reserva.nombre_contacto"
+                        class="flex items-center justify-between gap-3"
                     >
                         <span class="text-muted-foreground">Titular</span>
-                        <span>{{ reserva.usuario.name }}</span>
+                        <span class="text-right">
+                            {{
+                                reserva.usuario?.name ?? reserva.nombre_contacto
+                            }}
+                            <span
+                                v-if="!reserva.usuario"
+                                class="block text-xs text-muted-foreground"
+                            >
+                                Sin cuenta
+                                <template v-if="reserva.correo_contacto">
+                                    · {{ reserva.correo_contacto }}
+                                </template>
+                            </span>
+                        </span>
+                    </div>
+                    <div
+                        v-if="reserva.canal"
+                        class="flex items-center justify-between"
+                    >
+                        <span class="text-muted-foreground">Canal</span>
+                        <span>{{ reserva.canal }}</span>
                     </div>
                     <div class="flex items-center justify-between">
                         <span class="text-muted-foreground">Creada</span>
@@ -182,6 +253,11 @@ function formatearFechaHora(fecha: string | null | undefined): string {
                         Vence el
                         {{ formatearFechaHora(reserva.fecha_expiracion) }}
                     </div>
+                    <ResumenImportes
+                        v-if="importes"
+                        :importes="importes"
+                        class="border-t pt-3"
+                    />
                 </CardContent>
             </Card>
 
@@ -217,13 +293,38 @@ function formatearFechaHora(fecha: string | null | undefined): string {
         </div>
 
         <Card>
-            <CardHeader>
-                <CardTitle class="text-base">Pasajeros y boletos</CardTitle>
-                <CardDescription>
-                    Un boleto por pasajero; se emiten al confirmarse el pago.
-                </CardDescription>
+            <CardHeader
+                class="flex flex-row flex-wrap items-start justify-between gap-3"
+            >
+                <div class="space-y-1.5">
+                    <CardTitle class="text-base">Pasajeros y boletos</CardTitle>
+                    <CardDescription>
+                        Un boleto por pasajero; se emiten al confirmarse el
+                        pago.
+                    </CardDescription>
+                </div>
+                <Button
+                    v-if="puedeCorregir && !editando"
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    data-test="corregir-pasajeros"
+                    @click="editando = true"
+                >
+                    Corregir pasajeros
+                </Button>
             </CardHeader>
-            <CardContent class="p-0">
+            <CardContent v-if="editando && puedeCorregir">
+                <EditorPasajeros
+                    :url="actualizarPasajeros.url(reserva.id_reserva)"
+                    :pasajeros="pasajerosEditables"
+                    :asientos="asientos"
+                    :tarifas="tarifas"
+                    :categorias-con-respaldo="categoriasConRespaldo"
+                    @cerrar="editando = false"
+                />
+            </CardContent>
+            <CardContent v-else class="overflow-x-auto p-0">
                 <table class="w-full text-left text-sm">
                     <thead
                         class="border-y bg-muted/40 text-xs font-medium tracking-wide text-muted-foreground uppercase"
@@ -231,6 +332,7 @@ function formatearFechaHora(fecha: string | null | undefined): string {
                         <tr>
                             <th class="px-4 py-3">Pasajero</th>
                             <th class="px-4 py-3">Tipo</th>
+                            <th class="px-4 py-3">Asiento</th>
                             <th class="px-4 py-3">Boleto</th>
                             <th class="px-4 py-3">Precio</th>
                         </tr>
@@ -246,11 +348,26 @@ function formatearFechaHora(fecha: string | null | undefined): string {
                                     {{ pasajero.apellido }}
                                 </div>
                                 <div class="text-xs text-muted-foreground">
+                                    {{
+                                        etiquetaDocumento(
+                                            pasajero.tipo_documento ?? 'Cedula',
+                                        )
+                                    }}
                                     {{ pasajero.identificacion }}
                                 </div>
+                                <a
+                                    v-if="pasajero.tiene_respaldo"
+                                    :href="respaldo.url(pasajero.id_pasajero)"
+                                    class="text-xs underline underline-offset-4"
+                                >
+                                    Descargar documento de respaldo
+                                </a>
                             </td>
                             <td class="px-4 py-3">
-                                {{ pasajero.tipo_pasajero }}
+                                {{ etiquetaCategoria(pasajero.tipo_pasajero) }}
+                            </td>
+                            <td class="px-4 py-3">
+                                {{ asientoDe(pasajero) }}
                             </td>
                             <template
                                 v-for="boleto in boletos.filter(

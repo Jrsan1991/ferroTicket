@@ -5,6 +5,7 @@ use App\Http\Controllers\BitacoraAuditoriaController;
 use App\Http\Controllers\BoletoController;
 use App\Http\Controllers\CapacidadViajeController;
 use App\Http\Controllers\CatalogoTuristicoController;
+use App\Http\Controllers\CompraController;
 use App\Http\Controllers\ConsentimientoController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\EstacionController;
@@ -12,8 +13,10 @@ use App\Http\Controllers\FrecuenciaController;
 use App\Http\Controllers\IncidenciaOperativaController;
 use App\Http\Controllers\MatrizPermisoController;
 use App\Http\Controllers\NotificacionController;
+use App\Http\Controllers\OrdenController;
 use App\Http\Controllers\PagoController;
 use App\Http\Controllers\PasajeroController;
+use App\Http\Controllers\PortalController;
 use App\Http\Controllers\ReglaDescuentoController;
 use App\Http\Controllers\ReservaController;
 use App\Http\Controllers\RolController;
@@ -22,15 +25,30 @@ use App\Http\Controllers\SegundoFactorController;
 use App\Http\Controllers\TarifaController;
 use App\Http\Controllers\UsuarioController;
 use App\Http\Controllers\ValidacionAbordajeController;
+use App\Http\Controllers\VentaController;
 use App\Http\Controllers\ViajeController;
 use App\Http\Middleware\RequiereConsentimientoLopdp;
 use Illuminate\Foundation\Http\Middleware\HandlePrecognitiveRequests;
 use Illuminate\Support\Facades\Route;
 
-Route::inertia('/', 'Welcome')->name('home');
-
-// Vitrina pública: no requiere cuenta.
+// Portada, vitrina y compra en línea: no requieren cuenta.
+Route::get('/', PortalController::class)->name('home');
 Route::get('catalogo-turistico', CatalogoTuristicoController::class)->name('catalogo.index');
+
+Route::controller(CompraController::class)->prefix('comprar/{viaje}')->name('compra.')->group(function () {
+    Route::get('/', 'show')->name('show');
+    Route::post('bloqueo', 'bloquear')->middleware('throttle:30,1,bloqueo')->name('bloquear');
+    Route::delete('bloqueo', 'liberar')->name('liberar');
+    Route::post('cotizacion', 'cotizar')->middleware('throttle:60,1,cotizacion')->name('cotizar');
+    Route::post('/', 'store')->middleware('throttle:10,1,compra')->name('store');
+});
+
+// Orden de un invitado: solo con el enlace firmado que recibió.
+Route::controller(OrdenController::class)->middleware('signed')->prefix('ordenes/{reserva:codigo_reserva}')->name('ordenes.')->group(function () {
+    Route::get('/', 'show')->name('show');
+    Route::put('/', 'update')->name('update');
+    Route::delete('/', 'destroy')->name('destroy');
+});
 
 // Fuera del grupo "verified": el segundo factor y el consentimiento se piden antes que cualquier otra cosa.
 Route::middleware('auth')->group(function () {
@@ -86,9 +104,15 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::resource('reservas', ReservaController::class)
         ->except(['edit', 'destroy'])
         ->middlewareFor(['create', 'store'], RequiereConsentimientoLopdp::class);
+    Route::put('reservas/{reserva}/pasajeros', [ReservaController::class, 'actualizarPasajeros'])->name('reservas.pasajeros.update');
 
     Route::apiResource('pasajeros', PasajeroController::class)
         ->only(['index', 'show', 'update']);
+    Route::get('pasajeros/{pasajero}/respaldo', [PasajeroController::class, 'respaldo'])->name('pasajeros.respaldo');
+
+    Route::get('taquilla', [VentaController::class, 'create'])->name('taquilla');
+    Route::get('ventas', [VentaController::class, 'index'])->name('ventas.index');
+    Route::post('ventas', [VentaController::class, 'store'])->name('ventas.store');
 
     Route::apiResource('boletos', BoletoController::class)
         ->only(['index', 'show', 'update']);

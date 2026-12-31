@@ -37,10 +37,10 @@ describe('update', function () {
 
     it('returns 422 when the identification is repeated in the same reservation', function () {
         $pasajero = Pasajero::factory()->create();
-        Pasajero::factory()->for($pasajero->reserva)->create(['identificacion' => '1100000009']);
+        Pasajero::factory()->for($pasajero->reserva)->create(['identificacion' => '1100000007']);
 
         $this->actingAs($pasajero->reserva->usuario)
-            ->patchJson(route('pasajeros.update', $pasajero), ['identificacion' => '1100000009'])
+            ->patchJson(route('pasajeros.update', $pasajero), ['identificacion' => '1100000007'])
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['identificacion' => 'El valor de identificación ya está registrado.']);
     });

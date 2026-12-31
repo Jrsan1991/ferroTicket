@@ -25,6 +25,7 @@ class ReservaFactory extends Factory
             'codigo_reserva' => fake()->unique()->bothify('RES-??????????'),
             'cantidad_pasajeros' => 1,
             'monto_total' => fake()->randomFloat(2, 5, 60),
+            'subtotal' => fn (array $attributes) => $attributes['monto_total'],
             'estado_reserva' => 'Pendiente',
             'fecha_expiracion' => now()->addMinutes(Reserva::MINUTOS_EXPIRACION),
         ];

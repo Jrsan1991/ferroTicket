@@ -28,4 +28,25 @@ return [
     // Nombre del convoy cuando no se indica otro.
     'convoy' => 'Convoy 1',
 
+    // Minutos que se retienen los asientos elegidos mientras se completan los datos.
+    'minutos_bloqueo' => 10,
+
+    // Máximo de pasajeros por orden. Las agencias autorizadas pueden comprar en lote.
+    'max_pasajeros' => 10,
+    'max_pasajeros_grupo' => 40,
+
+    // Tope de asientos retenidos a la vez desde una misma dirección IP, contra el acaparamiento.
+    'max_bloqueos_por_ip' => 60,
+
+    // IVA sobre el importe ya descontado. El transporte terrestre de pasajeros grava 0 %
+    // (LRTI, art. 56); si el servicio se clasifica como turístico, poner la tarifa general.
+    'porcentaje_iva' => env('FERROCARRIL_IVA', 0),
+
+    // Edades, a la fecha del viaje, que dan derecho a las categorías por edad.
+    'edad_maxima_nino' => 11,
+    'edad_minima_tercera_edad' => 65,
+
+    // Categorías que exigen adjuntar un documento de respaldo.
+    'categorias_con_respaldo' => ['Discapacidad', 'Estudiante'],
+
 ];

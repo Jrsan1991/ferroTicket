@@ -4,6 +4,7 @@ namespace App\Concerns;
 
 use App\Models\Boleto;
 use App\Models\InventarioAsiento;
+use App\Models\ReservaTemporal;
 use App\Models\Vagon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
@@ -182,40 +183,101 @@ trait GestionaInventario
     }
 
     /**
-     * Ocupa un asiento libre por cada boleto, en orden de vagón y número.
+     * Ocupa un asiento por cada boleto: los indicados o, si no se indican, los primeros
+     * libres en orden de vagón y número.
+     *
+     * Nunca toma un asiento que otro comprador tiene retenido.
      *
      * @param  iterable<int, Boleto>  $boletos
+     * @param  array<int, int>|null  $idsAsiento  En el mismo orden que los boletos.
+     * @param  string|null  $token  Retención propia, cuyos asientos sí pueden ocuparse.
      *
      * @throws ValidationException
      */
-    public function asignarAsientos(iterable $boletos): void
+    public function asignarAsientos(iterable $boletos, ?array $idsAsiento = null, ?string $token = null): void
     {
-        DB::transaction(function () use ($boletos): void {
+        DB::transaction(function () use ($boletos, $idsAsiento, $token): void {
             $boletos = collect($boletos)->values();
 
-            $libres = $this->asientos()
-                ->where('estado', InventarioAsiento::LIBRE)
-                ->orderBy(Vagon::select('numero')->whereColumn('vagones.id_vagon', 'inventario_asientos.id_vagon'))
-                ->orderBy('numero')
-                ->limit($boletos->count())
-                ->lockForUpdate()
-                ->get();
+            if ($idsAsiento === null) {
+                $asientos = $this->asientosALaVenta($token)
+                    ->orderBy(Vagon::select('numero')->whereColumn('vagones.id_vagon', 'inventario_asientos.id_vagon'))
+                    ->orderBy('numero')
+                    ->limit($boletos->count())
+                    ->lockForUpdate()
+                    ->get();
 
-            if ($libres->count() < $boletos->count()) {
-                throw ValidationException::withMessages([
-                    'pasajeros' => "Solo quedan {$libres->count()} asientos disponibles.",
-                ]);
+                if ($asientos->count() < $boletos->count()) {
+                    throw ValidationException::withMessages([
+                        'pasajeros' => $this->mensajeSinCupo($asientos->count()),
+                    ]);
+                }
+            } else {
+                $disponibles = $this->asientosALaVenta($token)->whereKey($idsAsiento)->lockForUpdate()->get()->keyBy('id_asiento');
+
+                if ($disponibles->count() !== $boletos->count() || count($idsAsiento) !== $boletos->count()) {
+                    throw $this->asientoYaTomado();
+                }
+
+                $asientos = collect($idsAsiento)->map(fn (int $id) => $disponibles[$id])->values();
             }
 
             foreach ($boletos as $indice => $boleto) {
-                $libres[$indice]->update([
-                    'estado' => InventarioAsiento::estadoPara($boleto),
-                    'id_boleto' => $boleto->id_boleto,
-                ]);
+                // Solo ocupa el asiento si sigue libre: así dos ventas simultáneas no comparten cupo.
+                $ocupado = InventarioAsiento::whereKey($asientos[$indice]->id_asiento)
+                    ->where('estado', InventarioAsiento::LIBRE)
+                    ->update([
+                        'estado' => InventarioAsiento::estadoPara($boleto),
+                        'id_boleto' => $boleto->id_boleto,
+                    ]);
+
+                if ($ocupado !== 1) {
+                    throw $this->asientoYaTomado();
+                }
             }
 
             $this->sincronizarDisponibles();
         });
+    }
+
+    /**
+     * Cuenta los asientos que pueden venderse ahora, sin los que otros tienen retenidos.
+     */
+    public function cuposALaVenta(?string $token = null): int
+    {
+        return $this->asientosALaVenta($token)->count();
+    }
+
+    /**
+     * Describe cada asiento tal como lo ve un comprador: Libre, Seleccionado (retenido
+     * por él), Bloqueado (retenido o reservado por otro) o Vendido.
+     *
+     * @return array<int, array{numero: int, asientos: array<int, array{id_asiento: int, numero: int, estado: string}>}>
+     */
+    public function mapaDeAsientos(?string $token = null): array
+    {
+        $retenidos = ReservaTemporal::query()->vigentes()
+            ->where('id_viaje', $this->id_viaje)
+            ->pluck('token', 'id_asiento');
+
+        return $this->vagones()
+            ->with(['asientos' => fn ($query) => $query->orderBy('numero')])
+            ->get()
+            ->map(fn (Vagon $vagon): array => [
+                'numero' => $vagon->numero,
+                'asientos' => $vagon->asientos->map(fn (InventarioAsiento $asiento): array => [
+                    'id_asiento' => $asiento->id_asiento,
+                    'numero' => $asiento->numero,
+                    'estado' => match (true) {
+                        $asiento->estado === InventarioAsiento::VENDIDO => 'Vendido',
+                        $asiento->estado === InventarioAsiento::RESERVADO => 'Bloqueado',
+                        ! $retenidos->has($asiento->id_asiento) => 'Libre',
+                        $retenidos[$asiento->id_asiento] === $token => 'Seleccionado',
+                        default => 'Bloqueado',
+                    },
+                ])->all(),
+            ])
+            ->all();
     }
 
     /**
@@ -320,5 +382,41 @@ trait GestionaInventario
     protected function cuposEnTexto(int $cantidad): string
     {
         return $cantidad === 1 ? '1 cupo ya comprometido' : "{$cantidad} cupos ya comprometidos";
+    }
+
+    /**
+     * Explica que no alcanzan los asientos a la venta.
+     */
+    public function mensajeSinCupo(int $libres): string
+    {
+        return $libres === 1 ? 'Solo queda 1 asiento disponible.' : "Solo quedan {$libres} asientos disponibles.";
+    }
+
+    /**
+     * Rechazo de un asiento que dejó de estar disponible entre que se eligió y se compró.
+     */
+    protected function asientoYaTomado(): ValidationException
+    {
+        return ValidationException::withMessages([
+            'asientos' => 'Alguno de los asientos elegidos ya no está disponible. Elige otro.',
+        ]);
+    }
+
+    /**
+     * Los asientos libres que nadie más tiene retenidos.
+     *
+     * @return HasMany<InventarioAsiento, $this>
+     */
+    protected function asientosALaVenta(?string $token = null): HasMany
+    {
+        $ajenos = ReservaTemporal::query()->vigentes()->where('id_viaje', $this->id_viaje)->select('id_asiento');
+
+        if ($token !== null) {
+            $ajenos->where('token', '!=', $token);
+        }
+
+        return $this->asientos()
+            ->where('estado', InventarioAsiento::LIBRE)
+            ->whereNotIn('id_asiento', $ajenos);
     }
 }

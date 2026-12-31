@@ -68,7 +68,7 @@ const reservasFiltradas = computed(() => {
 
         return [
             reserva.codigo_reserva,
-            reserva.usuario?.name ?? '',
+            reserva.usuario?.name ?? reserva.nombre_contacto ?? '',
             ruta
                 ? `${ruta.nombre} ${ruta.estacion_origen} ${ruta.estacion_destino}`
                 : '',
@@ -273,12 +273,20 @@ function limpiarFiltros(): void {
                                     class="px-4 py-3.5 align-middle"
                                 >
                                     <div class="font-medium text-foreground">
-                                        {{ reserva.usuario?.name }}
+                                        {{
+                                            reserva.usuario?.name ??
+                                            reserva.nombre_contacto ??
+                                            'Invitado'
+                                        }}
                                     </div>
                                     <div
                                         class="mt-0.5 text-xs text-muted-foreground"
                                     >
-                                        {{ reserva.usuario?.email }}
+                                        {{
+                                            reserva.usuario?.email ??
+                                            reserva.correo_contacto ??
+                                            reserva.canal
+                                        }}
                                     </div>
                                 </td>
 

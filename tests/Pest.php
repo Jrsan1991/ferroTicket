@@ -1,5 +1,8 @@
 <?php
 
+use App\Models\Tarifa;
+use App\Models\Viaje;
+use Database\Factories\PasajeroFactory;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -44,7 +47,49 @@ expect()->extend('toBeOne', function () {
 |
 */
 
-function something()
+/**
+ * Un viaje a la venta, con tarifa de adulto de 10,00 en su ruta.
+ *
+ * @param  array<string, mixed>  $atributos
+ */
+function viajeEnVenta(int $capacidad = 10, array $atributos = []): Viaje
 {
-    // ..
+    $viaje = Viaje::factory()->create([
+        'capacidad_total' => $capacidad,
+        'asientos_disponibles' => $capacidad,
+        // Relativa al reloj de la prueba, que puede estar adelantado o congelado.
+        'fecha_hora_salida' => now()->addDays(3),
+        'fecha_hora_llegada' => null,
+        ...$atributos,
+    ]);
+    Tarifa::factory()->for($viaje->ruta, 'ruta')->create(['precio' => 10]);
+
+    return $viaje;
+}
+
+/**
+ * Identificadores de los primeros asientos libres del viaje.
+ *
+ * @return array<int, int>
+ */
+function asientosLibres(Viaje $viaje, int $cantidad): array
+{
+    return $viaje->asientos()->where('estado', 'Libre')->orderBy('id_asiento')->limit($cantidad)->pluck('id_asiento')->all();
+}
+
+/**
+ * Datos de formulario de un pasajero adulto con una cédula válida.
+ *
+ * @param  array<string, mixed>  $atributos
+ * @return array<string, mixed>
+ */
+function datosPasajero(array $atributos = []): array
+{
+    return [
+        'nombre' => 'Ana',
+        'apellido' => 'Paz',
+        'identificacion' => PasajeroFactory::cedula(),
+        'tipo_pasajero' => 'Adulto',
+        ...$atributos,
+    ];
 }

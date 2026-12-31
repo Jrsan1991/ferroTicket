@@ -49,7 +49,7 @@ class BoletoController extends Controller
     {
         Gate::authorize('view', $boleto);
 
-        $boleto->load(['pasajero', 'tarifa', 'reserva.viaje.ruta.paradas', 'validaciones.usuario']);
+        $boleto->load(['pasajero', 'tarifa', 'asiento.vagon', 'reserva.viaje.ruta.paradas', 'validaciones.usuario']);
 
         if ($request->expectsJson()) {
             return response()->json($boleto);

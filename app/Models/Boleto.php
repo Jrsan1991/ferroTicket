@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -77,6 +78,16 @@ class Boleto extends Model
     public function tarifa(): BelongsTo
     {
         return $this->belongsTo(Tarifa::class, 'id_tarifa', 'id_tarifa');
+    }
+
+    /**
+     * Obtiene el asiento que ocupa en el viaje.
+     *
+     * @return HasOne<InventarioAsiento, $this>
+     */
+    public function asiento(): HasOne
+    {
+        return $this->hasOne(InventarioAsiento::class, 'id_boleto', 'id_boleto');
     }
 
     /**

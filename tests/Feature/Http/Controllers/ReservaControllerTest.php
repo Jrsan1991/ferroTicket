@@ -2,6 +2,7 @@
 
 use App\Models\BitacoraAuditoria;
 use App\Models\Boleto;
+use App\Models\Pago;
 use App\Models\Reserva;
 use App\Models\Tarifa;
 use App\Models\Usuario;
@@ -63,8 +64,8 @@ describe('store', function () {
             ->postJson(route('reservas.store'), [
                 'id_viaje' => $viaje->id_viaje,
                 'pasajeros' => [
-                    ['nombre' => 'Ana', 'apellido' => 'Paz', 'identificacion' => '1100000001', 'tipo_pasajero' => 'Adulto'],
-                    ['nombre' => 'Luis', 'apellido' => 'Paz', 'identificacion' => '1100000002', 'tipo_pasajero' => 'Nino'],
+                    ['nombre' => 'Ana', 'apellido' => 'Paz', 'identificacion' => '1100000007', 'tipo_pasajero' => 'Adulto'],
+                    ['nombre' => 'Luis', 'apellido' => 'Paz', 'identificacion' => '1100000015', 'tipo_pasajero' => 'Nino', 'fecha_nacimiento' => now()->subYears(8)->toDateString()],
                 ],
             ])
             ->assertCreated()
@@ -97,7 +98,7 @@ describe('store', function () {
         $this->actingAs(Usuario::factory()->create())
             ->postJson(route('reservas.store'), [
                 'id_viaje' => $viaje->id_viaje,
-                'pasajeros' => [['nombre' => 'Ana', 'apellido' => 'Paz', 'identificacion' => '1100000001', 'tipo_pasajero' => 'Adulto']],
+                'pasajeros' => [['nombre' => 'Ana', 'apellido' => 'Paz', 'identificacion' => '1100000007', 'tipo_pasajero' => 'Adulto']],
             ])
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['id_viaje' => 'El viaje no admite reservas.']);
@@ -111,12 +112,12 @@ describe('store', function () {
             ->postJson(route('reservas.store'), [
                 'id_viaje' => $viaje->id_viaje,
                 'pasajeros' => [
-                    ['nombre' => 'Ana', 'apellido' => 'Paz', 'identificacion' => '1100000001', 'tipo_pasajero' => 'Adulto'],
-                    ['nombre' => 'Luis', 'apellido' => 'Paz', 'identificacion' => '1100000002', 'tipo_pasajero' => 'Adulto'],
+                    ['nombre' => 'Ana', 'apellido' => 'Paz', 'identificacion' => '1100000007', 'tipo_pasajero' => 'Adulto'],
+                    ['nombre' => 'Luis', 'apellido' => 'Paz', 'identificacion' => '1100000015', 'tipo_pasajero' => 'Adulto'],
                 ],
             ])
             ->assertUnprocessable()
-            ->assertJsonValidationErrors(['pasajeros' => 'Solo quedan 1 asientos disponibles.']);
+            ->assertJsonValidationErrors(['pasajeros' => 'Solo queda 1 asiento disponible.']);
 
         expect($viaje->fresh()->asientos_disponibles)->toBe(1);
     });
@@ -128,7 +129,7 @@ describe('store', function () {
         $this->actingAs(Usuario::factory()->create())
             ->postJson(route('reservas.store'), [
                 'id_viaje' => $viaje->id_viaje,
-                'pasajeros' => [['nombre' => 'Ana', 'apellido' => 'Paz', 'identificacion' => '1100000001', 'tipo_pasajero' => 'Adulto']],
+                'pasajeros' => [['nombre' => 'Ana', 'apellido' => 'Paz', 'identificacion' => '1100000007', 'tipo_pasajero' => 'Adulto']],
             ])
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['pasajeros.0.tipo_pasajero' => 'No existe una tarifa vigente para el tipo de pasajero Adulto.']);
@@ -209,7 +210,7 @@ describe('inertia views', function () {
                 ->component('reservas/Create')
                 ->has('viajes', 1)
                 ->where('viajes.0.id_viaje', $disponible->id_viaje)
-                ->where('tiposPasajero', Tarifa::TIPOS_PASAJERO));
+                ->where('viajes.0.cupos_libres', 5));
     });
 
     it('renders reservas/Show and allows the owner to cancel', function () {
@@ -224,6 +225,32 @@ describe('inertia views', function () {
                 ->where('puedeCancelar', true));
     });
 
+    it('offers to correct the passengers only while the booking has no payments', function () {
+        $usuario = Usuario::factory()->create();
+        $this->actingAs($usuario)
+            ->postJson(route('reservas.store'), ['id_viaje' => viajeEnVenta()->id_viaje, 'pasajeros' => [
+                datosPasajero(['identificacion' => '1100000015']),
+                datosPasajero(['identificacion' => '0102030400']),
+            ]])
+            ->assertCreated();
+        $reserva = Reserva::sole();
+
+        // Los pasajeros salen en el orden en que se registraron, no por su documento.
+        $this->get(route('reservas.show', $reserva))
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->where('puedeCorregir', true)
+                ->where('tarifas.0.precio', '10.00')
+                ->where('reserva.pasajeros.0.identificacion', '1100000015')
+                ->where('reserva.pasajeros.1.identificacion', '0102030400'));
+
+        Pago::factory()->for($reserva, 'reserva')->create(['estado_pago' => 'Pendiente', 'monto' => 5]);
+
+        $this->get(route('reservas.show', $reserva))
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->where('puedeCorregir', false)
+                ->where('tarifas', []));
+    });
+
     it('redirects to reservas.show after booking via browser form', function () {
         $viaje = Viaje::factory()->create(['asientos_disponibles' => 5, 'capacidad_total' => 5]);
         Tarifa::factory()->create(['id_ruta' => $viaje->id_ruta, 'tipo_pasajero' => 'Adulto']);
@@ -234,7 +261,7 @@ describe('inertia views', function () {
                 'pasajeros' => [[
                     'nombre' => 'Ana',
                     'apellido' => 'Pérez',
-                    'identificacion' => '0102030405',
+                    'identificacion' => '0102030400',
                     'tipo_pasajero' => 'Adulto',
                 ]],
             ])

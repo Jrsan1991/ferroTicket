@@ -8,3 +8,4 @@ export * from './reserva';
 export * from './ruta';
 export * from './ui';
 export * from './usuario';
+export * from './compra';

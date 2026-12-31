@@ -9,7 +9,7 @@ use Illuminate\Database\Seeder;
 class RolSeeder extends Seeder
 {
     /**
-     * Puebla el catálogo de permisos y los ocho perfiles base del sistema.
+     * Puebla el catálogo de permisos y los perfiles base del sistema.
      *
      * Los roles existentes reciben los permisos base faltantes sin perder los otorgados posteriormente.
      */
@@ -67,6 +67,7 @@ class RolSeeder extends Seeder
                     'reservas.ver', 'reservas.editar',
                     'boletos.ver', 'boletos.anular',
                     'pagos.ver', 'pagos.registrar', 'pagos.editar',
+                    'ventas.registrar',
                 ],
             ],
             'Control' => [
@@ -84,6 +85,10 @@ class RolSeeder extends Seeder
                     'reservas.ver', 'boletos.ver',
                     'pagos.ver', 'pagos.registrar', 'pagos.editar',
                 ],
+            ],
+            'Agencia' => [
+                'descripcion' => 'Agencia turística autorizada a comprar cupos en grupo',
+                'permisos' => ['reservas.grupales'],
             ],
         ];
     }

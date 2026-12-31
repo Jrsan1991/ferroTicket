@@ -45,7 +45,7 @@ it('moves seats from free to reserved to sold and back as a booking advances', f
 
     $this->actingAs($usuario)->postJson(route('reservas.store'), [
         'id_viaje' => $viaje->id_viaje,
-        'pasajeros' => [['nombre' => 'Ana', 'apellido' => 'Paz', 'identificacion' => '1001', 'tipo_pasajero' => 'Adulto']],
+        'pasajeros' => [['nombre' => 'Ana', 'apellido' => 'Paz', 'identificacion' => '1710034065', 'tipo_pasajero' => 'Adulto']],
     ])->assertCreated();
 
     $reserva = Reserva::sole();

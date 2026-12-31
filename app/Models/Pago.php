@@ -38,6 +38,13 @@ class Pago extends Model
     use HasFactory;
 
     /**
+     * Estados de un pago que todavía representa dinero: recibido o por verificar.
+     *
+     * @var list<string>
+     */
+    public const ESTADOS_QUE_CUENTAN = ['Pendiente', 'Aprobado'];
+
+    /**
      * Obtiene la reserva que se está pagando.
      *
      * @return BelongsTo<Reserva, $this>
@@ -75,9 +82,18 @@ class Pago extends Model
 
             $reserva = $this->reserva;
 
-            if ($reserva->estaPendiente() && $reserva->saldoPendiente() <= 0) {
-                $reserva->confirmar();
+            if (! $reserva->estaPendiente()) {
+                return;
             }
+
+            if ($reserva->saldoPendiente() <= 0) {
+                $reserva->confirmar();
+
+                return;
+            }
+
+            // Con dinero recibido la reserva ya no vence: el saldo se completa después.
+            $reserva->update(['fecha_expiracion' => null]);
         });
     }
 
