@@ -1,8 +1,18 @@
 <script setup lang="ts">
 import { Link, usePage } from '@inertiajs/vue3';
-import { BookOpen, FolderGit2, LayoutGrid, Ticket, Users } from '@lucide/vue';
+import {
+    BookOpen,
+    CalendarCheck,
+    FolderGit2,
+    LayoutGrid,
+    ShieldCheck,
+    Ticket,
+    Users,
+} from '@lucide/vue';
 import { computed } from 'vue';
 import { index as boletosIndex } from '@/actions/App/Http/Controllers/BoletoController';
+import { index as reservasIndex } from '@/actions/App/Http/Controllers/ReservaController';
+import { index as rolesIndex } from '@/actions/App/Http/Controllers/RolController';
 import { index as usuariosIndex } from '@/actions/App/Http/Controllers/UsuarioController';
 import AppLogo from '@/components/AppLogo.vue';
 import NavFooter from '@/components/NavFooter.vue';
@@ -22,8 +32,8 @@ import type { NavItem } from '@/types';
 
 const page = usePage();
 
-// Muestra el enlace de Usuarios únicamente a quienes poseen autorización para consultarlos.
-const puedeVerUsuarios = computed(() => {
+// Determina si el rol del usuario autenticado concede el permiso indicado.
+function tienePermiso(permiso: string): boolean {
     const rol = page.props.auth.user?.rol;
 
     if (!rol) {
@@ -32,15 +42,23 @@ const puedeVerUsuarios = computed(() => {
 
     return (
         rol.tipo_rol === 'Administrador' ||
-        (rol.permisos?.includes('usuarios.ver') ?? false)
+        (rol.permisos?.includes(permiso) ?? false)
     );
-});
+}
+
+const puedeVerUsuarios = computed(() => tienePermiso('usuarios.ver'));
+const puedeVerRoles = computed(() => tienePermiso('roles.ver'));
 
 const mainNavItems = computed<NavItem[]>(() => [
     {
         title: 'Dashboard',
         href: dashboard(),
         icon: LayoutGrid,
+    },
+    {
+        title: 'Reservas',
+        href: reservasIndex(),
+        icon: CalendarCheck,
     },
     {
         title: 'Boletos',
@@ -53,6 +71,15 @@ const mainNavItems = computed<NavItem[]>(() => [
                   title: 'Usuarios',
                   href: usuariosIndex(),
                   icon: Users,
+              },
+          ]
+        : []),
+    ...(puedeVerRoles.value
+        ? [
+              {
+                  title: 'Roles',
+                  href: rolesIndex(),
+                  icon: ShieldCheck,
               },
           ]
         : []),

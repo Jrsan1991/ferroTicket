@@ -8,11 +8,14 @@ use App\Models\Reserva;
 use App\Models\Tarifa;
 use App\Models\Viaje;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
+use Inertia\Inertia;
+use Inertia\Response as InertiaResponse;
 
 class ReservaController extends Controller
 {
@@ -21,28 +24,65 @@ class ReservaController extends Controller
      *
      * Los usuarios sin el permiso reservas.ver solo obtienen sus propias reservas.
      */
-    public function index(Request $request): JsonResponse
+    public function index(Request $request): JsonResponse|InertiaResponse
     {
         Gate::authorize('viewAny', Reserva::class);
 
         $usuario = $request->user();
 
-        return response()->json(
-            Reserva::with(['viaje.ruta', 'pasajeros'])
-                ->unless($usuario->tienePermiso('reservas.ver'), fn ($query) => $query->where('id_usuario', $usuario->id_usuario))
-                ->latest()
-                ->get()
-        );
+        $reservas = Reserva::with(['viaje.ruta', 'pasajeros', 'usuario'])
+            ->unless($usuario->tienePermiso('reservas.ver'), fn ($query) => $query->where('id_usuario', $usuario->id_usuario))
+            ->latest()
+            ->get();
+
+        if ($request->expectsJson()) {
+            return response()->json($reservas);
+        }
+
+        return Inertia::render('reservas/Index', [
+            'reservas' => $reservas,
+            'puedeVerTodas' => $usuario->tienePermiso('reservas.ver'),
+        ]);
+    }
+
+    /**
+     * Muestra el formulario para reservar asientos en un viaje programado.
+     */
+    public function create(): InertiaResponse
+    {
+        Gate::authorize('create', Reserva::class);
+
+        return Inertia::render('reservas/Create', [
+            'viajes' => Viaje::with('ruta')
+                ->where('estado_viaje', 'Programado')
+                ->where('fecha_hora_salida', '>', now())
+                ->where('asientos_disponibles', '>', 0)
+                ->orderBy('fecha_hora_salida')
+                ->get(),
+            'tiposPasajero' => Tarifa::TIPOS_PASAJERO,
+            'maxPasajeros' => 10,
+        ]);
     }
 
     /**
      * Muestra la reserva indicada con sus pasajeros, boletos y pagos.
      */
-    public function show(Reserva $reserva): JsonResponse
+    public function show(Request $request, Reserva $reserva): JsonResponse|InertiaResponse
     {
         Gate::authorize('view', $reserva);
 
-        return response()->json($reserva->load(['viaje.ruta', 'pasajeros', 'boletos', 'pagos']));
+        $reserva->load(['viaje.ruta', 'pasajeros', 'boletos', 'pagos', 'usuario']);
+
+        if ($request->expectsJson()) {
+            return response()->json($reserva);
+        }
+
+        return Inertia::render('reservas/Show', [
+            'reserva' => $reserva,
+            'puedeCancelar' => $request->user()->can('update', $reserva)
+                && $reserva->estado_reserva !== 'Cancelada'
+                && $reserva->viaje->fecha_hora_salida->isFuture(),
+        ]);
     }
 
     /**
@@ -51,7 +91,7 @@ class ReservaController extends Controller
      * Cada pasajero se cotiza con la tarifa vigente para su tipo en la fecha del viaje
      * y recibe un boleto pendiente que se emite una vez pagada la reserva.
      */
-    public function store(Request $request): JsonResponse
+    public function store(Request $request): JsonResponse|RedirectResponse
     {
         Gate::authorize('create', Reserva::class);
 
@@ -111,7 +151,16 @@ class ReservaController extends Controller
 
         BitacoraAuditoria::registrar('Crear', $reserva, valoresNuevos: $reserva->toArray());
 
-        return response()->json($reserva->load(['viaje.ruta', 'pasajeros', 'boletos']), 201);
+        if ($request->expectsJson()) {
+            return response()->json($reserva->load(['viaje.ruta', 'pasajeros', 'boletos']), 201);
+        }
+
+        Inertia::flash('toast', [
+            'type' => 'success',
+            'message' => "La reserva {$reserva->codigo_reserva} fue creada. Tienes ".Reserva::MINUTOS_EXPIRACION.' minutos para pagarla.',
+        ]);
+
+        return to_route('reservas.show', $reserva);
     }
 
     /**
@@ -119,7 +168,7 @@ class ReservaController extends Controller
      *
      * El único cambio permitido es cancelarla, lo que anula sus boletos y libera sus asientos.
      */
-    public function update(Request $request, Reserva $reserva): JsonResponse
+    public function update(Request $request, Reserva $reserva): JsonResponse|RedirectResponse
     {
         Gate::authorize('update', $reserva);
 
@@ -127,12 +176,20 @@ class ReservaController extends Controller
             'estado_reserva' => ['required', Rule::in(['Cancelada'])],
         ]);
 
-        if ($reserva->estado_reserva === 'Cancelada') {
-            return response()->json(['mensaje' => 'La reserva ya está cancelada'], 409);
-        }
+        $conflicto = match (true) {
+            $reserva->estado_reserva === 'Cancelada' => 'La reserva ya está cancelada',
+            $reserva->viaje->fecha_hora_salida->isPast() => 'No se puede cancelar la reserva de un viaje que ya partió',
+            default => null,
+        };
 
-        if ($reserva->viaje->fecha_hora_salida->isPast()) {
-            return response()->json(['mensaje' => 'No se puede cancelar la reserva de un viaje que ya partió'], 409);
+        if ($conflicto !== null) {
+            if ($request->expectsJson()) {
+                return response()->json(['mensaje' => $conflicto], 409);
+            }
+
+            Inertia::flash('toast', ['type' => 'error', 'message' => "{$conflicto}."]);
+
+            return back();
         }
 
         $anterior = $reserva->estado_reserva;
@@ -140,7 +197,16 @@ class ReservaController extends Controller
 
         BitacoraAuditoria::registrar('Cancelar', $reserva, ['estado_reserva' => $anterior], ['estado_reserva' => 'Cancelada']);
 
-        return response()->json($reserva->load(['viaje.ruta', 'pasajeros', 'boletos']));
+        if ($request->expectsJson()) {
+            return response()->json($reserva->load(['viaje.ruta', 'pasajeros', 'boletos']));
+        }
+
+        Inertia::flash('toast', [
+            'type' => 'success',
+            'message' => "La reserva {$reserva->codigo_reserva} fue cancelada correctamente.",
+        ]);
+
+        return back();
     }
 
     /**

@@ -6,6 +6,7 @@ use App\Models\Reserva;
 use App\Models\Tarifa;
 use App\Models\Usuario;
 use App\Models\Viaje;
+use Inertia\Testing\AssertableInertia;
 
 it('returns 401 when a guest requests the reservations', function () {
     $this->getJson(route('reservas.index'))->assertUnauthorized();
@@ -178,5 +179,76 @@ describe('update', function () {
             ->assertForbidden();
 
         expect($reserva->fresh()->estado_reserva)->toBe('Pendiente');
+    });
+});
+
+describe('inertia views', function () {
+    it('renders the reservas/Index page with only the own reservations', function () {
+        $usuario = Usuario::factory()->create();
+        $propia = Reserva::factory()->for($usuario, 'usuario')->create();
+        Reserva::factory()->create();
+
+        $this->actingAs($usuario)
+            ->get(route('reservas.index'))
+            ->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->component('reservas/Index')
+                ->has('reservas', 1)
+                ->where('reservas.0.id_reserva', $propia->id_reserva)
+                ->where('puedeVerTodas', false));
+    });
+
+    it('renders reservas/Create with only bookable trips', function () {
+        $disponible = Viaje::factory()->create(['asientos_disponibles' => 5]);
+        Viaje::factory()->create(['asientos_disponibles' => 0]);
+
+        $this->actingAs(Usuario::factory()->create())
+            ->get(route('reservas.create'))
+            ->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->component('reservas/Create')
+                ->has('viajes', 1)
+                ->where('viajes.0.id_viaje', $disponible->id_viaje)
+                ->where('tiposPasajero', Tarifa::TIPOS_PASAJERO));
+    });
+
+    it('renders reservas/Show and allows the owner to cancel', function () {
+        $reserva = Reserva::factory()->create();
+
+        $this->actingAs($reserva->usuario)
+            ->get(route('reservas.show', $reserva))
+            ->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->component('reservas/Show')
+                ->where('reserva.id_reserva', $reserva->id_reserva)
+                ->where('puedeCancelar', true));
+    });
+
+    it('redirects to reservas.show after booking via browser form', function () {
+        $viaje = Viaje::factory()->create(['asientos_disponibles' => 5, 'capacidad_total' => 5]);
+        Tarifa::factory()->create(['id_ruta' => $viaje->id_ruta, 'tipo_pasajero' => 'Adulto']);
+
+        $this->actingAs(Usuario::factory()->create())
+            ->post(route('reservas.store'), [
+                'id_viaje' => $viaje->id_viaje,
+                'pasajeros' => [[
+                    'nombre' => 'Ana',
+                    'apellido' => 'Pérez',
+                    'identificacion' => '0102030405',
+                    'tipo_pasajero' => 'Adulto',
+                ]],
+            ])
+            ->assertRedirect(route('reservas.show', Reserva::sole()));
+    });
+
+    it('redirects back after cancelling via browser form', function () {
+        $reserva = Reserva::factory()->create();
+
+        $this->actingAs($reserva->usuario)
+            ->from(route('reservas.show', $reserva))
+            ->patch(route('reservas.update', $reserva), ['estado_reserva' => 'Cancelada'])
+            ->assertRedirect(route('reservas.show', $reserva));
+
+        expect($reserva->fresh()->estado_reserva)->toBe('Cancelada');
     });
 });

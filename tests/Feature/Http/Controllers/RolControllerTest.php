@@ -2,6 +2,7 @@
 
 use App\Models\Rol;
 use App\Models\Usuario;
+use Inertia\Testing\AssertableInertia;
 
 it('returns 401 when a guest requests the roles', function () {
     $this->getJson(route('roles.index'))->assertUnauthorized();
@@ -117,5 +118,64 @@ describe('destroy', function () {
             ->assertForbidden();
 
         $this->assertModelExists($rol);
+    });
+});
+
+describe('inertia views', function () {
+    it('renders the roles/Index page with user counts and management ability', function () {
+        $admin = Usuario::factory()->administrador()->create();
+
+        $this->actingAs($admin)
+            ->get(route('roles.index'))
+            ->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->component('roles/Index')
+                ->has('roles', 1)
+                ->where('roles.0.usuarios_count', 1)
+                ->where('puedeGestionar', true)
+                ->has('permisosDisponibles'));
+    });
+
+    it('renders roles/Index as read-only for non-administrators', function () {
+        $this->actingAs(Usuario::factory()->conPermisos(['roles.ver'])->create())
+            ->get(route('roles.index'))
+            ->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page->where('puedeGestionar', false));
+    });
+
+    it('redirects back after creating, updating and deleting via browser forms', function () {
+        $admin = Usuario::factory()->administrador()->create();
+
+        $this->actingAs($admin)
+            ->from(route('roles.index'))
+            ->post(route('roles.store'), ['nombre' => 'Boletería', 'tipo_rol' => 'Boleteria', 'permisos' => ['boletos.ver']])
+            ->assertRedirect(route('roles.index'));
+
+        $rol = Rol::where('nombre', 'Boletería')->sole();
+
+        $this->actingAs($admin)
+            ->from(route('roles.index'))
+            ->put(route('roles.update', $rol), ['nombre' => 'Boletería 2'])
+            ->assertRedirect(route('roles.index'));
+
+        expect($rol->fresh()->nombre)->toBe('Boletería 2');
+
+        $this->actingAs($admin)
+            ->from(route('roles.index'))
+            ->delete(route('roles.destroy', $rol))
+            ->assertRedirect(route('roles.index'));
+
+        $this->assertModelMissing($rol);
+    });
+
+    it('keeps the role when deleting one with users via browser form', function () {
+        $admin = Usuario::factory()->administrador()->create();
+
+        $this->actingAs($admin)
+            ->from(route('roles.index'))
+            ->delete(route('roles.destroy', $admin->rol))
+            ->assertRedirect(route('roles.index'));
+
+        $this->assertModelExists($admin->rol);
     });
 });

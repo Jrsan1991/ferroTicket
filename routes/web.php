@@ -37,8 +37,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     Route::apiResource('tarifas', TarifaController::class);
 
-    Route::apiResource('reservas', ReservaController::class)
-        ->except(['destroy']);
+    Route::resource('reservas', ReservaController::class)
+        ->except(['edit', 'destroy']);
 
     Route::apiResource('pasajeros', PasajeroController::class)
         ->only(['index', 'show', 'update']);

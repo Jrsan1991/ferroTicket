@@ -29,6 +29,25 @@ class Rol extends Model
     use HasFactory;
 
     /**
+     * Catálogo de permisos que pueden asignarse a un rol.
+     *
+     * @var array<int, string>
+     */
+    public const PERMISOS_DISPONIBLES = [
+        'usuarios.ver', 'usuarios.crear', 'usuarios.editar', 'usuarios.eliminar',
+        'roles.ver',
+        'reservas.ver', 'reservas.editar',
+        'boletos.ver', 'boletos.anular',
+        'pagos.ver', 'pagos.registrar', 'pagos.editar',
+        'validaciones.ver', 'validaciones.registrar',
+        'viajes.crear', 'viajes.editar', 'viajes.eliminar',
+        'tarifas.crear', 'tarifas.editar', 'tarifas.eliminar',
+        'incidencias.ver', 'incidencias.crear', 'incidencias.editar', 'incidencias.eliminar',
+        'notificaciones.enviar',
+        'atractivos.crear', 'atractivos.editar', 'atractivos.eliminar', 'atractivos.acreditar',
+    ];
+
+    /**
      * Obtiene los usuarios que pertenecen a este rol.
      *
      * @return HasMany<Usuario, $this>
