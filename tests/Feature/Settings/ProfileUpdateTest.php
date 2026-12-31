@@ -137,7 +137,9 @@ test('user can delete their account', function () {
         ->assertRedirect(route('home'));
 
     $this->assertGuest();
-    expect($user->fresh())->toBeNull();
+    expect($user->fresh())
+        ->activo->toBeFalse()
+        ->motivo_baja->toBe('Baja solicitada por el titular de la cuenta');
 });
 
 test('correct password must be provided to delete account', function () {

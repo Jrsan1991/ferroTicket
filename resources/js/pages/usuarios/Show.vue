@@ -10,16 +10,20 @@ import {
     Pencil,
     Phone,
     ShieldCheck,
-    Trash2,
     User,
+    UserX,
 } from '@lucide/vue';
 import { computed, ref, watchEffect } from 'vue';
 import {
-    destroy,
     edit,
     index,
     show,
+    update,
 } from '@/actions/App/Http/Controllers/UsuarioController';
+import DesactivarUsuarioDialog from '@/components/DesactivarUsuarioDialog.vue';
+import EstadoCuentaBadge from '@/components/EstadoCuentaBadge.vue';
+import InputError from '@/components/InputError.vue';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -37,21 +41,49 @@ import {
     DialogFooter,
     DialogHeader,
     DialogTitle,
-    DialogTrigger,
 } from '@/components/ui/dialog';
-import type { BreadcrumbItem, UsuarioDetalle } from '@/types';
+import { Label } from '@/components/ui/label';
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from '@/components/ui/select';
+import type { BreadcrumbItem, RolResumen, UsuarioDetalle } from '@/types';
 
 type Props = {
     usuario: UsuarioDetalle;
+    roles: RolResumen[];
     puedeListar: boolean;
     puedeEditar: boolean;
+    puedeCambiarRol: boolean;
     puedeEliminar: boolean;
 };
 
 const props = defineProps<Props>();
 
 const page = usePage();
-const dialogoEliminarAbierto = ref(false);
+const dialogoDesactivarAbierto = ref(false);
+const dialogoRolAbierto = ref(false);
+const idRolSeleccionado = ref<string>(String(props.usuario.id_rol));
+
+const cambiaRol = computed(
+    () => idRolSeleccionado.value !== String(props.usuario.id_rol),
+);
+// Nombres fijados al abrir la confirmación, para que no cambien mientras se cierra.
+const cambioDeRol = ref({ anterior: '', nuevo: '' });
+
+function pedirConfirmacionDeRol(): void {
+    cambioDeRol.value = {
+        anterior: props.usuario.rol?.nombre ?? 'Sin rol',
+        nuevo:
+            props.roles.find(
+                (rol) => String(rol.id_rol) === idRolSeleccionado.value,
+            )?.nombre ?? '',
+    };
+    dialogoRolAbierto.value = true;
+}
 
 // Configura dinámicamente las migas de pan según si el usuario tiene permiso para ver el listado general.
 watchEffect(() => {
@@ -77,8 +109,6 @@ watchEffect(() => {
 const esUsuarioActual = computed(
     () => page.props.auth.user.id_usuario === props.usuario.id_usuario,
 );
-
-const tieneReservas = computed(() => (props.usuario.reservas_count ?? 0) > 0);
 
 const permisosRol = computed(() => props.usuario.rol?.permisos ?? []);
 
@@ -148,72 +178,31 @@ function formatearSoloFecha(
                     </Link>
                 </Button>
 
-                <Dialog
-                    v-if="puedeEliminar && !esUsuarioActual"
-                    v-model:open="dialogoEliminarAbierto"
+                <Button
+                    v-if="puedeEliminar"
+                    variant="destructive"
+                    size="sm"
+                    data-test="abrir-eliminar-usuario"
+                    @click="dialogoDesactivarAbierto = true"
                 >
-                    <DialogTrigger as-child>
-                        <Button
-                            variant="destructive"
-                            size="sm"
-                            :disabled="tieneReservas"
-                            :title="
-                                tieneReservas
-                                    ? 'No se puede eliminar un usuario con reservas asociadas'
-                                    : 'Eliminar usuario'
-                            "
-                            data-test="abrir-eliminar-usuario"
-                        >
-                            <Trash2 class="size-4" />
-                            <span>Eliminar</span>
-                        </Button>
-                    </DialogTrigger>
-                    <DialogContent>
-                        <Form
-                            v-bind="destroy.form(usuario.id_usuario)"
-                            class="space-y-6"
-                            v-slot="{ processing }"
-                        >
-                            <DialogHeader class="space-y-3">
-                                <DialogTitle
-                                    >¿Eliminar a
-                                    {{ usuario.name }}?</DialogTitle
-                                >
-                                <DialogDescription>
-                                    Esta acción eliminará permanentemente la
-                                    cuenta
-                                    <span class="font-mono text-foreground">{{
-                                        usuario.email
-                                    }}</span>
-                                    y no se puede revertir.
-                                </DialogDescription>
-                            </DialogHeader>
-
-                            <DialogFooter class="gap-2">
-                                <DialogClose as-child>
-                                    <Button type="button" variant="secondary">
-                                        Cancelar
-                                    </Button>
-                                </DialogClose>
-
-                                <Button
-                                    type="submit"
-                                    variant="destructive"
-                                    :disabled="processing"
-                                    data-test="confirmar-eliminar-usuario"
-                                >
-                                    {{
-                                        processing
-                                            ? 'Eliminando...'
-                                            : 'Confirmar eliminación'
-                                    }}
-                                </Button>
-                            </DialogFooter>
-                        </Form>
-                    </DialogContent>
-                </Dialog>
+                    <UserX class="size-4" />
+                    <span>Desactivar cuenta</span>
+                </Button>
             </div>
         </div>
+
+        <Alert v-if="!usuario.activo" variant="destructive">
+            <UserX />
+            <AlertTitle>Cuenta desactivada</AlertTitle>
+            <AlertDescription>
+                <p>
+                    Motivo:
+                    {{ usuario.motivo_baja || 'No registrado' }} · Fecha de
+                    baja: {{ formatearFechaHora(usuario.fecha_baja) }}
+                </p>
+                <p>No puede iniciar sesión; su historial se conserva.</p>
+            </AlertDescription>
+        </Alert>
 
         <!-- Cabecera de perfil del usuario -->
         <Card>
@@ -245,10 +234,23 @@ function formatearSoloFecha(
                             Registrado el
                             {{ formatearFechaHora(usuario.created_at) }}
                         </p>
+                        <p
+                            v-if="usuario.editor"
+                            class="text-xs text-muted-foreground"
+                        >
+                            Última modificación el
+                            {{ formatearFechaHora(usuario.updated_at) }} por
+                            {{ usuario.editor.name }}
+                        </p>
                     </div>
                 </div>
 
                 <div class="flex flex-wrap items-center gap-2">
+                    <EstadoCuentaBadge
+                        :activo="usuario.activo"
+                        class="px-3 py-1"
+                    />
+
                     <Badge variant="default" class="px-3 py-1">
                         {{ usuario.rol?.nombre ?? 'Sin rol' }}
                     </Badge>
@@ -383,6 +385,40 @@ function formatearSoloFecha(
                     </CardDescription>
                 </CardHeader>
                 <CardContent class="space-y-5">
+                    <div v-if="puedeCambiarRol" class="grid gap-2">
+                        <Label for="rol-ficha">Rol asignado</Label>
+                        <div class="flex flex-col gap-2 sm:flex-row">
+                            <Select v-model="idRolSeleccionado">
+                                <SelectTrigger
+                                    id="rol-ficha"
+                                    class="w-full"
+                                    data-test="selector-rol"
+                                >
+                                    <SelectValue
+                                        placeholder="Selecciona un rol"
+                                    />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem
+                                        v-for="rol in roles"
+                                        :key="rol.id_rol"
+                                        :value="String(rol.id_rol)"
+                                    >
+                                        {{ rol.nombre }}
+                                    </SelectItem>
+                                </SelectContent>
+                            </Select>
+                            <Button
+                                type="button"
+                                :disabled="!cambiaRol"
+                                data-test="cambiar-rol-button"
+                                @click="pedirConfirmacionDeRol"
+                            >
+                                Cambiar rol
+                            </Button>
+                        </div>
+                    </div>
+
                     <div class="grid gap-4 text-sm sm:grid-cols-2">
                         <div class="rounded-lg border bg-muted/20 p-3">
                             <p class="text-xs text-muted-foreground">
@@ -454,6 +490,74 @@ function formatearSoloFecha(
                 </CardContent>
             </Card>
         </div>
+
+        <DesactivarUsuarioDialog
+            v-model:open="dialogoDesactivarAbierto"
+            :usuario="usuario"
+        />
+
+        <!-- Confirmación del cambio de rol -->
+        <Dialog v-model:open="dialogoRolAbierto">
+            <DialogContent>
+                <Form
+                    v-bind="update.form.patch(usuario.id_usuario)"
+                    :options="{ preserveScroll: true }"
+                    class="space-y-6"
+                    @success="dialogoRolAbierto = false"
+                    v-slot="{ errors, processing }"
+                >
+                    <input
+                        type="hidden"
+                        name="id_rol"
+                        :value="idRolSeleccionado"
+                    />
+
+                    <DialogHeader class="space-y-3">
+                        <DialogTitle
+                            >¿Cambiar el rol de {{ usuario.name }}?</DialogTitle
+                        >
+                        <DialogDescription>
+                            Pasará de
+                            <strong class="text-foreground">{{
+                                cambioDeRol.anterior
+                            }}</strong>
+                            a
+                            <strong class="text-foreground">{{
+                                cambioDeRol.nuevo
+                            }}</strong
+                            >. Los permisos nuevos se aplican de inmediato.
+                        </DialogDescription>
+                    </DialogHeader>
+
+                    <Alert v-if="esUsuarioActual" variant="destructive">
+                        <ShieldCheck />
+                        <AlertDescription>
+                            Estás cambiando tu propio rol: puedes perder el
+                            acceso a la administración.
+                        </AlertDescription>
+                    </Alert>
+
+                    <InputError :message="errors.id_rol" />
+
+                    <DialogFooter class="gap-2">
+                        <DialogClose as-child>
+                            <Button type="button" variant="secondary">
+                                Cancelar
+                            </Button>
+                        </DialogClose>
+
+                        <Button
+                            type="submit"
+                            :disabled="processing"
+                            data-test="confirmar-cambio-rol"
+                        >
+                            {{
+                                processing ? 'Guardando...' : 'Confirmar cambio'
+                            }}
+                        </Button>
+                    </DialogFooter>
+                </Form>
+            </DialogContent>
+        </Dialog>
     </div>
 </template>
-

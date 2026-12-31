@@ -43,6 +43,27 @@ it('decides whether a user can manage another user', function (string $habilidad
     'unpermitted user on regular user' => ['sin permiso', 'sin permiso', false],
 ]);
 
+it('forbids deactivating the own account or one that is already inactive', function () {
+    $administrador = Usuario::factory()->administrador()->create();
+
+    expect($administrador->can('delete', $administrador))->toBeFalse()
+        ->and($administrador->can('delete', Usuario::factory()->inactivo()->create()))->toBeFalse();
+});
+
+it('allows only administrators to change the role of an account', function () {
+    $objetivo = Usuario::factory()->create();
+
+    expect(Usuario::factory()->administrador()->create()->can('cambiarRol', $objetivo))->toBeTrue()
+        ->and(Usuario::factory()->conPermisos(['usuarios.editar'])->create()->can('cambiarRol', $objetivo))->toBeFalse();
+});
+
+it('lets only administrators assign a role that grants permissions', function () {
+    $rol = Rol::factory()->conPermisos(['pagos.ver'])->create();
+
+    expect(Usuario::factory()->administrador()->create()->can('asignarRol', [Usuario::class, $rol]))->toBeTrue()
+        ->and(Usuario::factory()->conPermisos(['usuarios.crear'])->create()->can('asignarRol', [Usuario::class, $rol]))->toBeFalse();
+});
+
 it('decides who can assign a role', function (bool $actorEsAdministrador, bool $rolEsAdministrador, bool $esperado) {
     $actor = $actorEsAdministrador
         ? Usuario::factory()->administrador()->create()

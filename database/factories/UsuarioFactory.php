@@ -52,6 +52,18 @@ class UsuarioFactory extends Factory
     }
 
     /**
+     * Indica que la cuenta fue dada de baja.
+     */
+    public function inactivo(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'activo' => false,
+            'fecha_baja' => now(),
+            'motivo_baja' => 'Baja de prueba',
+        ]);
+    }
+
+    /**
      * Indica que el usuario tiene un rol de administrador.
      */
     public function administrador(): static

@@ -4,6 +4,7 @@ namespace App\Concerns;
 
 use App\Models\Usuario;
 use Illuminate\Contracts\Validation\ValidationRule;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Unique;
 
@@ -25,13 +26,30 @@ trait ProfileValidationRules
     }
 
     /**
-     * Obtiene las reglas de validación utilizadas para validar nombres de usuario.
+     * Obtiene las reglas de validación para los nombres y apellidos.
      *
      * @return array<int, Unique|ValidationRule|array<mixed>|string>
      */
     protected function nameRules(): array
     {
-        return ['required', 'string', 'max:255'];
+        return ['required', 'string', 'max:60'];
+    }
+
+    /**
+     * Obtiene las reglas de validación para los campos opcionales de datos personales.
+     *
+     * @return array<string, array<int, string>>
+     */
+    protected function datosPersonalesRules(): array
+    {
+        return [
+            'telefono' => ['nullable', 'string', 'max:20'],
+            'direccion' => ['nullable', 'string', 'max:100'],
+            'ciudad' => ['nullable', 'string', 'max:60'],
+            'pais' => ['nullable', 'string', 'max:60'],
+            'genero' => ['nullable', 'string', 'max:20'],
+            'fecha_nacimiento' => ['nullable', 'date', 'before:today'],
+        ];
     }
 
     /**
@@ -85,5 +103,13 @@ trait ProfileValidationRules
                 ? Rule::unique(Usuario::class)
                 : Rule::unique(Usuario::class)->ignore($id_usuario, 'id_usuario'),
         ];
+    }
+
+    /**
+     * Normaliza el correo como lo hace el inicio de sesión, para que no existan duplicados por mayúsculas.
+     */
+    protected function emailNormalizado(mixed $email): mixed
+    {
+        return config('fortify.lowercase_usernames') && is_string($email) ? Str::lower($email) : $email;
     }
 }

@@ -7,8 +7,10 @@ use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Attributes\Appends;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
+use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -16,6 +18,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Str;
 use Laravel\Fortify\Contracts\PasskeyUser;
 use Laravel\Fortify\PasskeyAuthenticatable;
 use Laravel\Fortify\TwoFactorAuthenticatable;
@@ -40,10 +44,15 @@ use Laravel\Fortify\TwoFactorAuthenticatable;
  * @property string|null $two_factor_recovery_codes
  * @property Carbon|null $two_factor_confirmed_at
  * @property string|null $remember_token
+ * @property bool $activo
+ * @property Carbon|null $fecha_baja
+ * @property string|null $motivo_baja
+ * @property int|null $updated_by
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read string $name
  * @property-read Rol $rol
+ * @property-read Usuario|null $editor
  */
 #[Table('usuarios', key: 'id_usuario')]
 #[UseFactory(UsuarioFactory::class)]
@@ -67,12 +76,35 @@ use Laravel\Fortify\TwoFactorAuthenticatable;
     'two_factor_secret',
     'two_factor_recovery_codes',
     'remember_token',
+    'motivo_baja',
 ])]
 #[Appends(['name'])]
 class Usuario extends Authenticatable implements MustVerifyEmail, PasskeyUser
 {
     /** @use HasFactory<UsuarioFactory> */
     use HasFactory, Notifiable, PasskeyAuthenticatable, TwoFactorAuthenticatable;
+
+    /**
+     * Valores iniciales de la cuenta, disponibles antes de recargarla desde la base de datos.
+     *
+     * @var array<string, mixed>
+     */
+    protected $attributes = [
+        'activo' => true,
+    ];
+
+    /**
+     * Registra quién hizo la última modificación de la cuenta.
+     */
+    protected static function booted(): void
+    {
+        static::saving(function (Usuario $usuario): void {
+            // La renovación del token "recordarme" desactiva las marcas de tiempo y no es una edición.
+            if ($usuario->usesTimestamps() && $usuario->isDirty()) {
+                $usuario->updated_by = Auth::user()?->id_usuario;
+            }
+        });
+    }
 
     /**
      * Obtiene el rol asignado al usuario.
@@ -82,6 +114,16 @@ class Usuario extends Authenticatable implements MustVerifyEmail, PasskeyUser
     public function rol(): BelongsTo
     {
         return $this->belongsTo(Rol::class, 'id_rol', 'id_rol');
+    }
+
+    /**
+     * Obtiene el usuario que modificó la cuenta por última vez.
+     *
+     * @return BelongsTo<Usuario, $this>
+     */
+    public function editor(): BelongsTo
+    {
+        return $this->belongsTo(Usuario::class, 'updated_by', 'id_usuario');
     }
 
     /**
@@ -121,6 +163,18 @@ class Usuario extends Authenticatable implements MustVerifyEmail, PasskeyUser
     }
 
     /**
+     * Da de baja la cuenta sin eliminarla, para conservar su historial.
+     */
+    public function desactivar(string $motivo): bool
+    {
+        return $this->forceFill([
+            'activo' => false,
+            'fecha_baja' => now(),
+            'motivo_baja' => $motivo,
+        ])->save();
+    }
+
+    /**
      * Obtiene el nombre predeterminado de la clave foránea del modelo.
      *
      * Las tablas del framework como `passkeys` y `sessions` referencian a los usuarios mediante `user_id`,
@@ -142,6 +196,35 @@ class Usuario extends Authenticatable implements MustVerifyEmail, PasskeyUser
     }
 
     /**
+     * Filtra las cuentas por rol, estado y texto libre; todos los criterios deben cumplirse.
+     *
+     * Cada palabra del texto debe aparecer en algún dato de la cuenta o en el nombre de su rol.
+     *
+     * @param  Builder<Usuario>  $query
+     * @param  array{buscar?: string|null, id_rol?: int|string|null, estado?: string|null}  $filtros
+     */
+    #[Scope]
+    protected function filtrar(Builder $query, array $filtros): void
+    {
+        $query
+            ->when($filtros['id_rol'] ?? null, fn (Builder $query, int|string $idRol) => $query->where('id_rol', $idRol))
+            ->when($filtros['estado'] ?? null, fn (Builder $query, string $estado) => $query->where('activo', $estado === 'activo'));
+
+        foreach (Str::of($filtros['buscar'] ?? '')->squish()->explode(' ')->filter(fn (string $palabra): bool => $palabra !== '') as $palabra) {
+            // Los comodines de LIKE se escapan para buscarlos como texto (los nombres de usuario usan "_").
+            $patron = '%'.str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $palabra).'%';
+
+            $query->where(function (Builder $query) use ($patron): void {
+                foreach (['nombre', 'apellido', 'email', 'username', 'identificacion', 'ciudad'] as $columna) {
+                    $query->orWhereRaw("{$columna} like ? escape '!'", [$patron]);
+                }
+
+                $query->orWhereHas('rol', fn (Builder $rol) => $rol->whereRaw("nombre like ? escape '!'", [$patron]));
+            });
+        }
+    }
+
+    /**
      * Obtiene los atributos que deben convertirse de tipo.
      *
      * @return array<string, string>
@@ -153,6 +236,9 @@ class Usuario extends Authenticatable implements MustVerifyEmail, PasskeyUser
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'two_factor_confirmed_at' => 'datetime',
+            'activo' => 'boolean',
+            'fecha_baja' => 'datetime',
+            'updated_by' => 'integer',
         ];
     }
 }

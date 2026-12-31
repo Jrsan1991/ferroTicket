@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Settings;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Settings\ProfileDeleteRequest;
 use App\Http\Requests\Settings\ProfileUpdateRequest;
+use App\Models\BitacoraAuditoria;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -44,15 +45,17 @@ class ProfileController extends Controller
     }
 
     /**
-     * Elimina el perfil del usuario.
+     * Da de baja la cuenta propia sin eliminarla, para conservar su historial.
      */
     public function destroy(ProfileDeleteRequest $request): RedirectResponse
     {
         $user = $request->user();
 
-        Auth::logout();
+        $motivo = 'Baja solicitada por el titular de la cuenta';
+        $user->desactivar($motivo);
+        BitacoraAuditoria::registrar('Desactivar', $user, ['activo' => true], ['activo' => false, 'motivo_baja' => $motivo]);
 
-        $user->delete();
+        Auth::logout();
 
         $request->session()->invalidate();
         $request->session()->regenerateToken();

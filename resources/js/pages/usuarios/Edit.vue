@@ -29,11 +29,13 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
+import { validarContrasena } from '@/lib/validacion';
 import type { BreadcrumbItem, RolResumen, UsuarioDetalle } from '@/types';
 
 type Props = {
     usuario: UsuarioDetalle;
     roles: RolResumen[];
+    puedeCambiarRol: boolean;
 };
 
 const props = defineProps<Props>();
@@ -104,8 +106,9 @@ const fechaMaximaNacimiento = computed(() => {
 
         <Form
             v-bind="update.form.patch(usuario.id_usuario)"
+            :validation-timeout="500"
             class="space-y-6"
-            v-slot="{ errors, processing }"
+            v-slot="{ errors, processing, touch, validate, validating }"
         >
             <!-- Sección 1: Identidad y rol -->
             <Card>
@@ -126,6 +129,7 @@ const fechaMaximaNacimiento = computed(() => {
                             :default-value="usuario.nombre"
                             required
                             maxlength="60"
+                            @change="validate('nombre')"
                         />
                         <InputError :message="errors.nombre" />
                     </div>
@@ -138,6 +142,7 @@ const fechaMaximaNacimiento = computed(() => {
                             :default-value="usuario.apellido"
                             required
                             maxlength="60"
+                            @change="validate('apellido')"
                         />
                         <InputError :message="errors.apellido" />
                     </div>
@@ -152,32 +157,47 @@ const fechaMaximaNacimiento = computed(() => {
                             :default-value="usuario.identificacion"
                             required
                             maxlength="10"
+                            @change="validate('identificacion')"
                         />
                         <InputError :message="errors.identificacion" />
                     </div>
 
                     <div class="grid gap-2">
                         <Label for="id_rol">Rol asignado *</Label>
-                        <input
-                            type="hidden"
-                            name="id_rol"
-                            :value="idRolSeleccionado"
-                        />
-                        <Select v-model="idRolSeleccionado">
-                            <SelectTrigger id="id_rol">
-                                <SelectValue placeholder="Selecciona un rol" />
-                            </SelectTrigger>
-                            <SelectContent>
-                                <SelectItem
-                                    v-for="rol in roles"
-                                    :key="rol.id_rol"
-                                    :value="String(rol.id_rol)"
-                                >
-                                    {{ rol.nombre }}
-                                </SelectItem>
-                            </SelectContent>
-                        </Select>
-                        <InputError :message="errors.id_rol" />
+                        <template v-if="puedeCambiarRol">
+                            <input
+                                type="hidden"
+                                name="id_rol"
+                                :value="idRolSeleccionado"
+                            />
+                            <Select v-model="idRolSeleccionado">
+                                <SelectTrigger id="id_rol">
+                                    <SelectValue
+                                        placeholder="Selecciona un rol"
+                                    />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem
+                                        v-for="rol in roles"
+                                        :key="rol.id_rol"
+                                        :value="String(rol.id_rol)"
+                                    >
+                                        {{ rol.nombre }}
+                                    </SelectItem>
+                                </SelectContent>
+                            </Select>
+                            <InputError :message="errors.id_rol" />
+                        </template>
+                        <template v-else>
+                            <Input
+                                id="id_rol"
+                                :model-value="usuario.rol?.nombre"
+                                disabled
+                            />
+                            <p class="text-xs text-muted-foreground">
+                                Solo un administrador puede cambiar el rol.
+                            </p>
+                        </template>
                     </div>
                 </CardContent>
             </Card>
@@ -203,6 +223,7 @@ const fechaMaximaNacimiento = computed(() => {
                                 :default-value="usuario.username"
                                 required
                                 maxlength="60"
+                                @change="validate('username')"
                             />
                             <InputError :message="errors.username" />
                         </div>
@@ -216,6 +237,7 @@ const fechaMaximaNacimiento = computed(() => {
                                 :default-value="usuario.email"
                                 required
                                 maxlength="255"
+                                @change="validate('email')"
                             />
                             <InputError :message="errors.email" />
                         </div>
@@ -252,6 +274,14 @@ const fechaMaximaNacimiento = computed(() => {
                                     required
                                     autocomplete="new-password"
                                     placeholder="Mínimo 8 caracteres"
+                                    @change="
+                                        (evento: Event) =>
+                                            validarContrasena(
+                                                evento,
+                                                touch,
+                                                validate,
+                                            )
+                                    "
                                 />
                                 <InputError :message="errors.password" />
                             </div>
@@ -266,6 +296,14 @@ const fechaMaximaNacimiento = computed(() => {
                                     required
                                     autocomplete="new-password"
                                     placeholder="Repite la nueva contraseña"
+                                    @change="
+                                        (evento: Event) =>
+                                            validarContrasena(
+                                                evento,
+                                                touch,
+                                                validate,
+                                            )
+                                    "
                                 />
                                 <InputError
                                     :message="errors.password_confirmation"
@@ -294,6 +332,7 @@ const fechaMaximaNacimiento = computed(() => {
                             name="telefono"
                             :default-value="usuario.telefono ?? ''"
                             maxlength="20"
+                            @change="validate('telefono')"
                         />
                         <InputError :message="errors.telefono" />
                     </div>
@@ -308,6 +347,7 @@ const fechaMaximaNacimiento = computed(() => {
                             type="date"
                             :default-value="fechaNacimientoInicial"
                             :max="fechaMaximaNacimiento"
+                            @change="validate('fecha_nacimiento')"
                         />
                         <InputError :message="errors.fecha_nacimiento" />
                     </div>
@@ -350,6 +390,7 @@ const fechaMaximaNacimiento = computed(() => {
                             name="ciudad"
                             :default-value="usuario.ciudad ?? ''"
                             maxlength="60"
+                            @change="validate('ciudad')"
                         />
                         <InputError :message="errors.ciudad" />
                     </div>
@@ -361,6 +402,7 @@ const fechaMaximaNacimiento = computed(() => {
                             name="pais"
                             :default-value="usuario.pais ?? ''"
                             maxlength="60"
+                            @change="validate('pais')"
                         />
                         <InputError :message="errors.pais" />
                     </div>
@@ -372,6 +414,7 @@ const fechaMaximaNacimiento = computed(() => {
                             name="direccion"
                             :default-value="usuario.direccion ?? ''"
                             maxlength="100"
+                            @change="validate('direccion')"
                         />
                         <InputError :message="errors.direccion" />
                     </div>
@@ -379,6 +422,14 @@ const fechaMaximaNacimiento = computed(() => {
             </Card>
 
             <div class="flex items-center justify-end gap-3">
+                <p
+                    v-if="validating"
+                    class="mr-auto text-xs text-muted-foreground"
+                    role="status"
+                >
+                    Validando…
+                </p>
+
                 <Button type="button" variant="outline" as-child>
                     <Link :href="show(usuario.id_usuario)">Cancelar</Link>
                 </Button>
@@ -397,4 +448,3 @@ const fechaMaximaNacimiento = computed(() => {
         </Form>
     </div>
 </template>
-

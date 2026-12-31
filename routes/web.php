@@ -15,6 +15,7 @@ use App\Http\Controllers\TarifaController;
 use App\Http\Controllers\UsuarioController;
 use App\Http\Controllers\ValidacionAbordajeController;
 use App\Http\Controllers\ViajeController;
+use Illuminate\Foundation\Http\Middleware\HandlePrecognitiveRequests;
 use Illuminate\Support\Facades\Route;
 
 Route::inertia('/', 'Welcome')->name('home');
@@ -22,7 +23,8 @@ Route::inertia('/', 'Welcome')->name('home');
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('dashboard', DashboardController::class)->name('dashboard');
 
-    Route::resource('usuarios', UsuarioController::class);
+    Route::resource('usuarios', UsuarioController::class)
+        ->middlewareFor(['store', 'update'], HandlePrecognitiveRequests::class);
 
     Route::apiResource('roles', RolController::class)
         ->only(['index', 'store', 'update', 'destroy'])

@@ -25,11 +25,30 @@ export type UsuarioDetalle = {
     username: string;
     email_verified_at: string | null;
     two_factor_confirmed_at?: string | null;
+    activo: boolean;
+    fecha_baja: string | null;
+    motivo_baja?: string | null;
+    updated_by?: number | null;
     created_at: string;
     updated_at: string;
     rol?: RolResumen;
+    editor?: { id_usuario: number; name: string } | null;
     reservas_count?: number;
     notificaciones_count?: number;
+};
+
+export type FiltrosUsuarios = {
+    buscar: string | null;
+    id_rol: string | number | null;
+    estado: 'activo' | 'inactivo' | null;
+};
+
+export type ResumenUsuarios = {
+    total: number;
+    activos: number;
+    administradores: number;
+    verificados: number;
+    conReservas: number;
 };
 
 export type PermisosGestionUsuarios = {
@@ -38,4 +57,3 @@ export type PermisosGestionUsuarios = {
     eliminar: boolean;
     esAdministrador: boolean;
 };
-

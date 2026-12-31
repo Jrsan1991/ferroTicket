@@ -3,6 +3,8 @@
 use App\Models\Usuario;
 use Illuminate\Support\Facades\RateLimiter;
 use Laravel\Fortify\Features;
+use Laravel\Passkeys\Passkey;
+use Laravel\Passkeys\Passkeys;
 
 test('login screen can be rendered', function () {
     $response = $this->get(route('login'));
@@ -51,6 +53,36 @@ test('users can not authenticate with invalid password', function () {
     ]);
 
     $this->assertGuest();
+});
+
+test('deactivated users can not authenticate', function () {
+    $user = Usuario::factory()->inactivo()->create();
+
+    $this->post(route('login.store'), [
+        'email' => $user->email,
+        'password' => 'password',
+    ])->assertSessionHasErrors(['email' => 'Tu cuenta está desactivada. Comunícate con un administrador.']);
+
+    $this->assertGuest();
+});
+
+test('a wrong password does not reveal that an account is deactivated', function () {
+    $user = Usuario::factory()->inactivo()->create();
+
+    $this->post(route('login.store'), [
+        'email' => $user->email,
+        'password' => 'wrong-password',
+    ])->assertSessionHasErrors(['email' => trans('auth.failed')]);
+
+    $this->assertGuest();
+});
+
+test('passkey sign in is only allowed for active accounts', function () {
+    $activa = (new Passkey)->setRelation('user', Usuario::factory()->create());
+    $inactiva = (new Passkey)->setRelation('user', Usuario::factory()->inactivo()->create());
+
+    expect(Passkeys::allowsLogin(request(), $activa))->toBeTrue()
+        ->and(Passkeys::allowsLogin(request(), $inactiva))->toBeFalse();
 });
 
 test('users can logout', function () {

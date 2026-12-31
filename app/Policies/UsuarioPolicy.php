@@ -42,23 +42,35 @@ class UsuarioPolicy
     }
 
     /**
-     * Determinar si el usuario puede eliminar el usuario indicado.
+     * Determinar si el usuario puede dar de baja la cuenta indicada.
      *
-     * Solo un administrador puede eliminar a otro administrador.
+     * Solo un administrador puede dar de baja a otro administrador y nadie puede darse de baja
+     * a sí mismo desde este módulo.
      */
     public function delete(Usuario $usuario, Usuario $objetivo): bool
     {
-        return $usuario->tienePermiso('usuarios.eliminar') && $this->puedeGestionar($usuario, $objetivo);
+        return $usuario->tienePermiso('usuarios.eliminar')
+            && $this->puedeGestionar($usuario, $objetivo)
+            && ! $usuario->is($objetivo)
+            && $objetivo->activo;
+    }
+
+    /**
+     * Determinar si el usuario puede cambiar el rol de una cuenta existente.
+     */
+    public function cambiarRol(Usuario $usuario, Usuario $objetivo): bool
+    {
+        return $usuario->esAdministrador();
     }
 
     /**
      * Determinar si el usuario puede asignar el rol indicado a un usuario.
      *
-     * Solo un administrador puede otorgar el rol de administrador.
+     * Solo un administrador puede otorgar un rol que conceda privilegios.
      */
     public function asignarRol(Usuario $usuario, Rol $rol): bool
     {
-        return ! $rol->esAdministrador() || $usuario->esAdministrador();
+        return $usuario->esAdministrador() || (! $rol->esAdministrador() && empty($rol->permisos));
     }
 
     /**

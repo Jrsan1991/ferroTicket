@@ -1,8 +1,10 @@
 <?php
 
+use App\Models\BitacoraAuditoria;
 use App\Models\Reserva;
 use App\Models\Rol;
 use App\Models\Usuario;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Inertia\Testing\AssertableInertia;
 
@@ -44,16 +46,107 @@ describe('index', function () {
         $this->actingAs($usuario)
             ->getJson(route('usuarios.index'))
             ->assertOk()
-            ->assertJsonCount(1)
-            ->assertJsonPath('0.id_usuario', $usuario->id_usuario)
-            ->assertJsonPath('0.rol.id_rol', $usuario->id_rol)
-            ->assertJsonMissingPath('0.password');
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id_usuario', $usuario->id_usuario)
+            ->assertJsonPath('data.0.rol.id_rol', $usuario->id_rol)
+            ->assertJsonMissingPath('data.0.password');
     });
 
     it('returns 403 when the role lacks the permission', function () {
         $this->actingAs(Usuario::factory()->create())
             ->getJson(route('usuarios.index'))
             ->assertForbidden();
+    });
+
+    it('paginates the users ten at a time, newest first', function () {
+        $administrador = Usuario::factory()->administrador()->create();
+        Usuario::factory()->count(11)->create();
+
+        $this->actingAs($administrador)
+            ->getJson(route('usuarios.index', ['page' => 2]))
+            ->assertOk()
+            ->assertJsonPath('total', 12)
+            ->assertJsonCount(2, 'data')
+            ->assertJsonPath('data.1.id_usuario', $administrador->id_usuario);
+    });
+
+    it('returns only the users that match every filter', function () {
+        $rol = Rol::factory()->create();
+        $datos = ['nombre' => 'Ana', 'apellido' => 'Pérez', 'id_rol' => $rol->id_rol];
+        $esperado = Usuario::factory()->create($datos);
+        Usuario::factory()->inactivo()->create($datos);
+        Usuario::factory()->create([...$datos, 'id_rol' => Rol::factory()]);
+        Usuario::factory()->create([...$datos, 'apellido' => 'Mora']);
+
+        $this->actingAs(Usuario::factory()->administrador()->create())
+            ->getJson(route('usuarios.index', ['id_rol' => $rol->id_rol, 'estado' => 'activo', 'buscar' => 'ana pérez']))
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id_usuario', $esperado->id_usuario);
+    });
+
+    it('filters the deactivated accounts', function () {
+        $inactivo = Usuario::factory()->inactivo()->create();
+
+        $this->actingAs(Usuario::factory()->administrador()->create())
+            ->getJson(route('usuarios.index', ['estado' => 'inactivo']))
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id_usuario', $inactivo->id_usuario);
+    });
+
+    it('finds a user by any of their details', function (string $campo, string $valor, string $busqueda) {
+        $buscado = Usuario::factory()->create([$campo => $valor]);
+        Usuario::factory()->create();
+
+        $this->actingAs(Usuario::factory()->administrador()->create())
+            ->getJson(route('usuarios.index', ['buscar' => $busqueda]))
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id_usuario', $buscado->id_usuario);
+    })->with([
+        'name' => ['nombre', 'Zulema', 'zule'],
+        'surname' => ['apellido', 'Quinchiguango', 'chiguan'],
+        'email' => ['email', 'contacto@tren.ec', 'tren.ec'],
+        'username' => ['username', 'boletero_ibarra', 'boletero_'],
+        'identification' => ['identificacion', '1004567890', '004567'],
+        'city' => ['ciudad', 'Otavalo', 'otaval'],
+    ]);
+
+    it('finds a user by the name of their role', function () {
+        $buscado = Usuario::factory()->create(['id_rol' => Rol::factory()->create(['nombre' => 'Maquinista'])]);
+
+        $this->actingAs(Usuario::factory()->administrador()->create())
+            ->getJson(route('usuarios.index', ['buscar' => 'maquin']))
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id_usuario', $buscado->id_usuario);
+    });
+
+    it('treats the search wildcards as plain text', function () {
+        $buscado = Usuario::factory()->create(['username' => 'ana_perez']);
+        Usuario::factory()->create(['username' => 'anaXperez']);
+
+        $this->actingAs(Usuario::factory()->administrador()->create())
+            ->getJson(route('usuarios.index', ['buscar' => 'ana_p']))
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id_usuario', $buscado->id_usuario);
+    });
+
+    it('returns an empty page when no user matches', function () {
+        $this->actingAs(Usuario::factory()->administrador()->create())
+            ->getJson(route('usuarios.index', ['buscar' => 'no-existe']))
+            ->assertOk()
+            ->assertJsonPath('total', 0)
+            ->assertJsonCount(0, 'data');
+    });
+
+    it('returns 422 when the status filter is unknown', function () {
+        $this->actingAs(Usuario::factory()->administrador()->create())
+            ->getJson(route('usuarios.index', ['estado' => 'borrado']))
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['estado' => 'The selected estado is invalid.']);
     });
 });
 
@@ -68,6 +161,16 @@ describe('show', function () {
             ->assertJsonPath('name', 'Luis Mora')
             ->assertJsonPath('rol.id_rol', $usuario->id_rol)
             ->assertJsonMissingPath('password');
+    });
+
+    it('includes the reason of a deactivation', function () {
+        $usuario = Usuario::factory()->inactivo()->create();
+
+        $this->actingAs(Usuario::factory()->administrador()->create())
+            ->getJson(route('usuarios.show', $usuario))
+            ->assertOk()
+            ->assertJsonPath('activo', false)
+            ->assertJsonPath('motivo_baja', 'Baja de prueba');
     });
 
     it('returns 403 when the role lacks the permission', function () {
@@ -91,6 +194,7 @@ describe('store', function () {
             ->postJson(route('usuarios.store'), $datos)
             ->assertCreated()
             ->assertJsonPath('email', 'ana@example.com')
+            ->assertJsonPath('activo', true)
             ->assertJsonPath('rol.id_rol', $datos['id_rol'])
             ->assertJsonMissingPath('password');
 
@@ -105,6 +209,22 @@ describe('store', function () {
         expect(Hash::check('password', $usuario->password))->toBeTrue();
     });
 
+    it('stores the email in lowercase', function () {
+        $this->actingAs(Usuario::factory()->administrador()->create())
+            ->postJson(route('usuarios.store'), datosUsuarioValidos(['email' => 'Ana@Example.com']))
+            ->assertCreated()
+            ->assertJsonPath('email', 'ana@example.com');
+    });
+
+    it('returns 422 when the email only differs in case from a registered one', function () {
+        Usuario::factory()->create(['email' => 'ana@example.com']);
+
+        $this->actingAs(Usuario::factory()->administrador()->create())
+            ->postJson(route('usuarios.store'), datosUsuarioValidos(['email' => 'ANA@Example.com']))
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['email' => 'The email has already been taken.']);
+    });
+
     it('returns 403 when the role lacks the permission', function () {
         $this->actingAs(Usuario::factory()->create())
             ->postJson(route('usuarios.store'), datosUsuarioValidos())
@@ -115,6 +235,16 @@ describe('store', function () {
 
     it('returns 403 when a non-administrator assigns the administrator role', function () {
         $datos = datosUsuarioValidos(['id_rol' => Rol::factory()->administrador()->create()->id_rol]);
+
+        $this->actingAs(Usuario::factory()->conPermisos(['usuarios.crear'])->create())
+            ->postJson(route('usuarios.store'), $datos)
+            ->assertForbidden();
+
+        $this->assertDatabaseMissing('usuarios', ['email' => 'ana@example.com']);
+    });
+
+    it('returns 403 when a non-administrator assigns a role with permissions', function () {
+        $datos = datosUsuarioValidos(['id_rol' => Rol::factory()->conPermisos(['pagos.ver'])->create()->id_rol]);
 
         $this->actingAs(Usuario::factory()->conPermisos(['usuarios.crear'])->create())
             ->postJson(route('usuarios.store'), $datos)
@@ -160,6 +290,13 @@ describe('store', function () {
         'identificacion' => ['identificacion', '0102030405', 'The identificacion has already been taken.'],
     ]);
 
+    it('returns 422 when the name does not fit in the database', function () {
+        $this->actingAs(Usuario::factory()->administrador()->create())
+            ->postJson(route('usuarios.store'), datosUsuarioValidos(['nombre' => str_repeat('a', 61)]))
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['nombre' => 'The nombre field must not be greater than 60 characters.']);
+    });
+
     it('returns 422 when the password confirmation does not match', function () {
         $this->actingAs(Usuario::factory()->administrador()->create())
             ->postJson(route('usuarios.store'), datosUsuarioValidos(['password_confirmation' => 'otra-clave']))
@@ -172,6 +309,49 @@ describe('store', function () {
             ->postJson(route('usuarios.store'), datosUsuarioValidos(['fecha_nacimiento' => now()->addDay()->toDateString()]))
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['fecha_nacimiento' => 'The fecha nacimiento field must be a date before today.']);
+    });
+});
+
+describe('real-time validation', function () {
+    it('validates only the requested field', function () {
+        Usuario::factory()->create(['email' => 'ana@example.com']);
+
+        $this->actingAs(Usuario::factory()->administrador()->create())
+            ->withPrecognition()
+            ->withHeader('Precognition-Validate-Only', 'email')
+            ->postJson(route('usuarios.store'), ['email' => 'ana@example.com'])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['email' => 'The email has already been taken.'])
+            ->assertJsonMissingValidationErrors(['nombre']);
+    });
+
+    it('does not create the user when the data is valid', function () {
+        $this->actingAs(Usuario::factory()->administrador()->create())
+            ->withPrecognition()
+            ->postJson(route('usuarios.store'), datosUsuarioValidos())
+            ->assertSuccessfulPrecognition();
+
+        $this->assertDatabaseMissing('usuarios', ['email' => 'ana@example.com']);
+    });
+
+    it('returns 403 without revealing registered emails to a user without permission', function () {
+        Usuario::factory()->create(['email' => 'ana@example.com']);
+
+        $this->actingAs(Usuario::factory()->create())
+            ->withPrecognition()
+            ->withHeader('Precognition-Validate-Only', 'email')
+            ->postJson(route('usuarios.store'), ['email' => 'ana@example.com'])
+            ->assertForbidden();
+    });
+
+    it('validates the edit form against the other accounts only', function () {
+        $usuario = Usuario::factory()->create();
+
+        $this->actingAs(Usuario::factory()->administrador()->create())
+            ->withPrecognition()
+            ->withHeader('Precognition-Validate-Only', 'email')
+            ->patchJson(route('usuarios.update', $usuario), ['email' => $usuario->email])
+            ->assertSuccessfulPrecognition();
     });
 });
 
@@ -190,6 +370,17 @@ describe('update', function () {
             ->apellido->toBe('Mora');
     });
 
+    it('records who made the last edit', function () {
+        $administrador = Usuario::factory()->administrador()->create();
+        $usuario = Usuario::factory()->create();
+
+        $this->actingAs($administrador)
+            ->patchJson(route('usuarios.update', $usuario), ['nombre' => 'Carlos'])
+            ->assertOk();
+
+        expect($usuario->fresh()->updated_by)->toBe($administrador->id_usuario);
+    });
+
     it('allows the user to keep their own unique values', function () {
         $usuario = Usuario::factory()->create();
 
@@ -202,20 +393,21 @@ describe('update', function () {
             ->assertOk();
     });
 
-    it('returns 422 when the email belongs to another user', function () {
-        $otro = Usuario::factory()->create();
+    it('returns 422 when the email belongs to another user, whatever its case', function () {
+        $otro = Usuario::factory()->create(['email' => 'otro@example.com']);
         $usuario = Usuario::factory()->create();
 
         $this->actingAs(Usuario::factory()->administrador()->create())
-            ->patchJson(route('usuarios.update', $usuario), ['email' => $otro->email])
+            ->patchJson(route('usuarios.update', $usuario), ['email' => 'Otro@Example.com'])
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['email' => 'The email has already been taken.']);
 
         expect($usuario->fresh()->email)->not->toBe($otro->email);
     });
 
-    it('changes the role of the user', function () {
+    it('changes the role of the user and records it in the audit log', function () {
         $usuario = Usuario::factory()->create();
+        $rolAnterior = $usuario->id_rol;
         $nuevoRol = Rol::factory()->create();
 
         $this->actingAs(Usuario::factory()->administrador()->create())
@@ -224,6 +416,21 @@ describe('update', function () {
             ->assertJsonPath('rol.id_rol', $nuevoRol->id_rol);
 
         expect($usuario->fresh()->id_rol)->toBe($nuevoRol->id_rol);
+        expect(BitacoraAuditoria::where('entidad', 'Usuario')->sole())
+            ->id_entidad->toBe($usuario->id_usuario)
+            ->valores_anteriores->toBe(['id_rol' => $rolAnterior])
+            ->valores_nuevos->toBe(['id_rol' => $nuevoRol->id_rol]);
+    });
+
+    it('applies the new role to a session that is already open', function () {
+        $usuario = Usuario::factory()->create();
+        $this->post(route('login.store'), ['email' => $usuario->email, 'password' => 'password']);
+        $this->getJson(route('usuarios.index'))->assertForbidden();
+
+        $usuario->update(['id_rol' => Rol::factory()->conPermisos(['usuarios.ver'])->create()->id_rol]);
+        Auth::forgetGuards();
+
+        $this->getJson(route('usuarios.index'))->assertOk();
     });
 
     it('stores a new password hashed', function () {
@@ -259,39 +466,98 @@ describe('update', function () {
 
         expect($editor->fresh()->id_rol)->not->toBe($rolAdministrador->id_rol);
     });
+
+    it('returns 403 when a non-administrator changes a role', function () {
+        $usuario = Usuario::factory()->create();
+        $rolOriginal = $usuario->id_rol;
+
+        $this->actingAs(Usuario::factory()->conPermisos(['usuarios.editar'])->create())
+            ->patchJson(route('usuarios.update', $usuario), ['id_rol' => Rol::factory()->create()->id_rol])
+            ->assertForbidden();
+
+        expect($usuario->fresh()->id_rol)->toBe($rolOriginal);
+    });
+
+    it('lets a non-administrator edit other data when the role is sent unchanged', function () {
+        $usuario = Usuario::factory()->conPermisos(['pagos.ver'])->create();
+
+        $this->actingAs(Usuario::factory()->conPermisos(['usuarios.editar'])->create())
+            ->patchJson(route('usuarios.update', $usuario), ['nombre' => 'Carlos', 'id_rol' => $usuario->id_rol])
+            ->assertOk()
+            ->assertJsonPath('nombre', 'Carlos');
+    });
 });
 
 describe('destroy', function () {
-    it('deletes the user', function () {
+    it('deactivates the account without deleting it', function () {
+        $administrador = Usuario::factory()->administrador()->create();
+        $usuario = Usuario::factory()->create();
+
+        $this->actingAs($administrador)
+            ->deleteJson(route('usuarios.destroy', $usuario), ['motivo' => 'Fin de contrato'])
+            ->assertOk()
+            ->assertJson(['mensaje' => 'Usuario desactivado']);
+
+        expect($usuario->fresh())
+            ->activo->toBeFalse()
+            ->motivo_baja->toBe('Fin de contrato')
+            ->fecha_baja->not->toBeNull()
+            ->updated_by->toBe($administrador->id_usuario);
+        expect(BitacoraAuditoria::sole())
+            ->accion->toBe('Desactivar')
+            ->id_entidad->toBe($usuario->id_usuario);
+    });
+
+    it('keeps the reservations of a deactivated user', function () {
+        $reserva = Reserva::factory()->create();
+
+        $this->actingAs(Usuario::factory()->administrador()->create())
+            ->deleteJson(route('usuarios.destroy', $reserva->usuario), ['motivo' => 'Cuenta duplicada'])
+            ->assertOk();
+
+        $this->assertModelExists($reserva);
+        expect($reserva->usuario->fresh()->activo)->toBeFalse();
+    });
+
+    it('returns 422 when the reason is missing', function () {
         $usuario = Usuario::factory()->create();
 
         $this->actingAs(Usuario::factory()->administrador()->create())
             ->deleteJson(route('usuarios.destroy', $usuario))
-            ->assertOk()
-            ->assertJson(['mensaje' => 'Usuario eliminado']);
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['motivo' => 'The motivo field is required.']);
 
-        $this->assertModelMissing($usuario);
+        expect($usuario->fresh()->activo)->toBeTrue();
     });
 
-    it('returns 409 when the user has reservations', function () {
-        $reserva = Reserva::factory()->create();
+    it('returns 403 when an administrator deactivates their own account', function () {
+        $administrador = Usuario::factory()->administrador()->create();
+
+        $this->actingAs($administrador)
+            ->deleteJson(route('usuarios.destroy', $administrador), ['motivo' => 'Prueba'])
+            ->assertForbidden();
+
+        expect($administrador->fresh()->activo)->toBeTrue();
+    });
+
+    it('returns 403 when the account is already inactive', function () {
+        $usuario = Usuario::factory()->inactivo()->create();
 
         $this->actingAs(Usuario::factory()->administrador()->create())
-            ->deleteJson(route('usuarios.destroy', $reserva->usuario))
-            ->assertConflict()
-            ->assertJsonPath('mensaje', 'El usuario tiene reservas asociadas');
+            ->deleteJson(route('usuarios.destroy', $usuario), ['motivo' => 'Otro motivo'])
+            ->assertForbidden();
 
-        $this->assertModelExists($reserva->usuario);
+        expect($usuario->fresh()->motivo_baja)->toBe('Baja de prueba');
     });
 
     it('returns 403 when the role lacks the permission', function () {
         $usuario = Usuario::factory()->create();
 
         $this->actingAs(Usuario::factory()->create())
-            ->deleteJson(route('usuarios.destroy', $usuario))
+            ->deleteJson(route('usuarios.destroy', $usuario), ['motivo' => 'Prueba'])
             ->assertForbidden();
 
-        $this->assertModelExists($usuario);
+        expect($usuario->fresh()->activo)->toBeTrue();
     });
 });
 
@@ -304,8 +570,10 @@ describe('inertia views', function () {
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page
                 ->component('usuarios/Index')
-                ->has('usuarios', 1)
-                ->where('usuarios.0.id_usuario', $usuario->id_usuario)
+                ->has('usuarios.data', 1)
+                ->where('usuarios.data.0.id_usuario', $usuario->id_usuario)
+                ->where('resumen.total', 1)
+                ->where('resumen.activos', 1)
                 ->where('permisos.crear', false));
     });
 
@@ -334,6 +602,8 @@ describe('inertia views', function () {
                 ->component('usuarios/Show')
                 ->where('usuario.id_usuario', $objetivo->id_usuario)
                 ->where('puedeEditar', true)
+                ->where('puedeCambiarRol', true)
+                ->has('roles', 2)
                 ->where('puedeEliminar', true));
 
         $this->actingAs($admin)
@@ -341,7 +611,26 @@ describe('inertia views', function () {
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page
                 ->component('usuarios/Edit')
-                ->where('usuario.id_usuario', $objetivo->id_usuario));
+                ->where('usuario.id_usuario', $objetivo->id_usuario)
+                ->where('puedeCambiarRol', true));
+    });
+
+    it('does not offer role changes to non-administrators', function () {
+        $editor = Usuario::factory()->conPermisos(['usuarios.ver', 'usuarios.editar'])->create();
+        $objetivo = Usuario::factory()->create();
+
+        $this->actingAs($editor)
+            ->get(route('usuarios.show', $objetivo))
+            ->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->where('puedeCambiarRol', false)
+                ->has('roles', 0));
+
+        $this->actingAs($editor)
+            ->get(route('usuarios.edit', $objetivo))
+            ->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->where('puedeCambiarRol', false));
     });
 
     it('redirects to usuarios.show after creating and updating via browser forms', function () {
@@ -361,14 +650,14 @@ describe('inertia views', function () {
         expect($creado->fresh()->nombre)->toBe('Mariana');
     });
 
-    it('redirects to usuarios.index after deleting via browser form', function () {
+    it('redirects to usuarios.index after deactivating via browser form', function () {
         $admin = Usuario::factory()->administrador()->create();
         $objetivo = Usuario::factory()->create();
 
         $this->actingAs($admin)
-            ->delete(route('usuarios.destroy', $objetivo))
+            ->delete(route('usuarios.destroy', $objetivo), ['motivo' => 'Fin de contrato'])
             ->assertRedirect(route('usuarios.index'));
 
-        $this->assertModelMissing($objetivo);
+        expect($objetivo->fresh()->activo)->toBeFalse();
     });
 });

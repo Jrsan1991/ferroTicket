@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\EnsureUsuarioIsActive;
 use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
 use Illuminate\Foundation\Application;
@@ -20,6 +21,8 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->web(append: [
             HandleAppearance::class,
             HandleInertiaRequests::class,
+            // Va después de Inertia para que sus redirecciones se conviertan en 303 en PUT, PATCH y DELETE.
+            EnsureUsuarioIsActive::class,
             AddLinkHeadersForPreloadedAssets::class,
         ]);
     })

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Form, Head, Link, usePage } from '@inertiajs/vue3';
+import { Head, Link, router, usePage } from '@inertiajs/vue3';
 import {
     CheckCircle2,
     Eye,
@@ -8,17 +8,19 @@ import {
     Search,
     ShieldCheck,
     Ticket,
-    Trash2,
     Users,
+    UserX,
 } from '@lucide/vue';
+import { useDebounceFn } from '@vueuse/core';
 import { computed, ref } from 'vue';
 import {
     create,
-    destroy,
     edit,
     index,
     show,
 } from '@/actions/App/Http/Controllers/UsuarioController';
+import DesactivarUsuarioDialog from '@/components/DesactivarUsuarioDialog.vue';
+import EstadoCuentaBadge from '@/components/EstadoCuentaBadge.vue';
 import Heading from '@/components/Heading.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -29,15 +31,6 @@ import {
     CardHeader,
     CardTitle,
 } from '@/components/ui/card';
-import {
-    Dialog,
-    DialogClose,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
-} from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import {
     Select,
@@ -47,13 +40,18 @@ import {
     SelectValue,
 } from '@/components/ui/select';
 import type {
+    FiltrosUsuarios,
+    Paginado,
     PermisosGestionUsuarios,
+    ResumenUsuarios,
     RolResumen,
     UsuarioDetalle,
 } from '@/types';
 
 type Props = {
-    usuarios: UsuarioDetalle[];
+    usuarios: Paginado<UsuarioDetalle>;
+    filtros: FiltrosUsuarios;
+    resumen: ResumenUsuarios;
     roles: RolResumen[];
     permisos: PermisosGestionUsuarios;
 };
@@ -74,49 +72,51 @@ defineOptions({
 const page = usePage();
 const idUsuarioActual = computed(() => page.props.auth.user.id_usuario);
 
-const busqueda = ref('');
-const filtroRol = ref<string>('TODOS');
-const usuarioParaEliminar = ref<UsuarioDetalle | null>(null);
-const dialogoEliminarAbierto = ref(false);
+const TODOS = 'TODOS';
 
-// Filtra los usuarios por texto libre y por rol seleccionado.
-const usuariosFiltrados = computed(() => {
-    const termino = busqueda.value.trim().toLowerCase();
+const busqueda = ref<string>(props.filtros.buscar ?? '');
+const filtroRol = ref<string>(
+    props.filtros.id_rol ? String(props.filtros.id_rol) : TODOS,
+);
+const filtroEstado = ref<string>(props.filtros.estado ?? TODOS);
+const usuarioParaDesactivar = ref<UsuarioDetalle | null>(null);
+const dialogoDesactivarAbierto = ref(false);
 
-    return props.usuarios.filter((usuario) => {
-        if (
-            filtroRol.value !== 'TODOS' &&
-            String(usuario.id_rol) !== filtroRol.value
-        ) {
-            return false;
-        }
+const hayFiltros = computed(
+    () =>
+        busqueda.value.trim() !== '' ||
+        filtroRol.value !== TODOS ||
+        filtroEstado.value !== TODOS,
+);
 
-        if (!termino) {
-            return true;
-        }
+// Pide al servidor la primera página con los filtros actuales.
+function filtrar(): void {
+    router.get(
+        index.url(),
+        {
+            buscar: busqueda.value.trim() || undefined,
+            id_rol: filtroRol.value === TODOS ? undefined : filtroRol.value,
+            estado:
+                filtroEstado.value === TODOS ? undefined : filtroEstado.value,
+        },
+        {
+            preserveState: true,
+            preserveScroll: true,
+            replace: true,
+            only: ['usuarios', 'filtros'],
+        },
+    );
+}
 
-        return [
-            usuario.name,
-            usuario.email,
-            usuario.username,
-            usuario.identificacion,
-            usuario.ciudad ?? '',
-            usuario.rol?.nombre ?? '',
-        ].some((campo) => campo.toLowerCase().includes(termino));
-    });
-});
+// Espera a que se termine de escribir antes de consultar.
+const filtrarAlEscribir = useDebounceFn(filtrar, 300);
 
-// Calcula métricas generales del padrón de usuarios.
-const resumen = computed(() => ({
-    total: props.usuarios.length,
-    administradores: props.usuarios.filter(
-        (u) => u.rol?.tipo_rol === 'Administrador',
-    ).length,
-    verificados: props.usuarios.filter((u) => u.email_verified_at !== null)
-        .length,
-    conReservas: props.usuarios.filter((u) => (u.reservas_count ?? 0) > 0)
-        .length,
-}));
+function limpiarFiltros(): void {
+    busqueda.value = '';
+    filtroRol.value = TODOS;
+    filtroEstado.value = TODOS;
+    filtrar();
+}
 
 // Verifica si el usuario autenticado puede editar al usuario objetivo según jerarquía.
 function puedeEditarUsuario(objetivo: UsuarioDetalle): boolean {
@@ -130,10 +130,11 @@ function puedeEditarUsuario(objetivo: UsuarioDetalle): boolean {
     );
 }
 
-// Verifica si el usuario autenticado puede eliminar al usuario objetivo.
-function puedeEliminarUsuario(objetivo: UsuarioDetalle): boolean {
+// Solo se desactivan cuentas activas y ajenas, respetando la jerarquía.
+function puedeDesactivarUsuario(objetivo: UsuarioDetalle): boolean {
     if (
         !props.permisos.eliminar ||
+        !objetivo.activo ||
         objetivo.id_usuario === idUsuarioActual.value
     ) {
         return false;
@@ -145,16 +146,9 @@ function puedeEliminarUsuario(objetivo: UsuarioDetalle): boolean {
     );
 }
 
-// Abre el diálogo de confirmación para eliminar un usuario.
-function solicitarEliminacion(usuario: UsuarioDetalle): void {
-    usuarioParaEliminar.value = usuario;
-    dialogoEliminarAbierto.value = true;
-}
-
-// Cierra el diálogo de confirmación de eliminación.
-function cerrarDialogoEliminacion(): void {
-    dialogoEliminarAbierto.value = false;
-    usuarioParaEliminar.value = null;
+function solicitarDesactivacion(usuario: UsuarioDetalle): void {
+    usuarioParaDesactivar.value = usuario;
+    dialogoDesactivarAbierto.value = true;
 }
 
 // Obtiene las iniciales del usuario para su avatar.
@@ -182,10 +176,11 @@ function clasesRol(tipoRol: string | undefined): string {
     }
 }
 
-// Restablece los criterios de búsqueda y filtro de rol.
-function limpiarFiltros(): void {
-    busqueda.value = '';
-    filtroRol.value = 'TODOS';
+// Traduce las etiquetas HTML del paginador de Laravel a texto plano.
+function etiquetaEnlace(etiqueta: string): string {
+    return etiqueta
+        .replace('&laquo; Previous', '« Anterior')
+        .replace('Next &raquo;', 'Siguiente »');
 }
 </script>
 
@@ -223,7 +218,8 @@ function limpiarFiltros(): void {
                         {{ resumen.total }}
                     </div>
                     <p class="mt-1 text-xs text-muted-foreground">
-                        Cuentas registradas en el sistema
+                        Activos: {{ resumen.activos }} · Inactivos:
+                        {{ resumen.total - resumen.activos }}
                     </p>
                 </CardContent>
             </Card>
@@ -287,42 +283,59 @@ function limpiarFiltros(): void {
         <!-- Filtros y tabla de usuarios -->
         <Card>
             <CardHeader class="border-b pb-4">
-                <div
-                    class="flex flex-col justify-between gap-4 md:flex-row md:items-center"
-                >
+                <div class="flex flex-col gap-4">
                     <div>
                         <CardTitle class="text-base"
                             >Directorio de usuarios</CardTitle
                         >
                         <CardDescription>
-                            Mostrando {{ usuariosFiltrados.length }} de
-                            {{ usuarios.length }} usuarios
+                            <template v-if="usuarios.from !== null">
+                                Mostrando {{ usuarios.from }}–{{
+                                    usuarios.to
+                                }}
+                                de {{ usuarios.total }}
+                                {{
+                                    usuarios.total === 1
+                                        ? 'usuario'
+                                        : 'usuarios'
+                                }}
+                            </template>
+                            <template v-else>Sin resultados</template>
                         </CardDescription>
                     </div>
 
-                    <div class="flex flex-col gap-3 sm:flex-row sm:items-center">
-                        <div class="relative w-full sm:w-72">
+                    <div
+                        class="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center"
+                    >
+                        <div class="relative w-full sm:min-w-64 sm:flex-1">
                             <Search
                                 class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
                             />
                             <Input
                                 v-model="busqueda"
                                 type="search"
+                                maxlength="100"
                                 placeholder="Buscar nombre, correo o cédula..."
                                 class="pl-9"
+                                aria-label="Buscar usuarios"
                                 data-test="buscar-usuarios-input"
+                                @update:model-value="filtrarAlEscribir"
                             />
                         </div>
 
-                        <Select v-model="filtroRol">
+                        <Select
+                            v-model="filtroRol"
+                            @update:model-value="filtrar"
+                        >
                             <SelectTrigger
                                 class="w-full sm:w-48"
                                 aria-label="Filtrar por rol"
+                                data-test="filtro-rol"
                             >
                                 <SelectValue placeholder="Rol" />
                             </SelectTrigger>
                             <SelectContent>
-                                <SelectItem value="TODOS"
+                                <SelectItem :value="TODOS"
                                     >Todos los roles</SelectItem
                                 >
                                 <SelectItem
@@ -334,6 +347,28 @@ function limpiarFiltros(): void {
                                 </SelectItem>
                             </SelectContent>
                         </Select>
+
+                        <Select
+                            v-model="filtroEstado"
+                            @update:model-value="filtrar"
+                        >
+                            <SelectTrigger
+                                class="w-full sm:w-44"
+                                aria-label="Filtrar por estado"
+                                data-test="filtro-estado"
+                            >
+                                <SelectValue placeholder="Estado" />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem :value="TODOS"
+                                    >Todos los estados</SelectItem
+                                >
+                                <SelectItem value="activo">Activos</SelectItem>
+                                <SelectItem value="inactivo"
+                                    >Inactivos</SelectItem
+                                >
+                            </SelectContent>
+                        </Select>
                     </div>
                 </div>
             </CardHeader>
@@ -341,7 +376,7 @@ function limpiarFiltros(): void {
             <CardContent class="p-0">
                 <!-- Estado vacío -->
                 <div
-                    v-if="usuariosFiltrados.length === 0"
+                    v-if="usuarios.data.length === 0"
                     class="flex flex-col items-center justify-center gap-3 px-6 py-14 text-center"
                 >
                     <div
@@ -354,46 +389,67 @@ function limpiarFiltros(): void {
                             No se encontraron usuarios
                         </p>
                         <p class="max-w-md text-sm text-muted-foreground">
-                            Ajusta el término de búsqueda o selecciona otro rol
-                            para ver resultados.
+                            Ajusta el término de búsqueda o los filtros para ver
+                            resultados.
                         </p>
                     </div>
                     <Button
-                        v-if="usuarios.length > 0"
+                        v-if="hayFiltros"
                         variant="outline"
                         size="sm"
                         @click="limpiarFiltros"
                     >
                         Limpiar filtros
                     </Button>
+                    <Button
+                        v-else-if="usuarios.current_page > 1"
+                        variant="outline"
+                        size="sm"
+                        @click="filtrar"
+                    >
+                        Ir a la primera página
+                    </Button>
                 </div>
 
-                <!-- Tabla responsiva -->
+                <!-- Tabla responsiva: en pantallas pequeñas se ocultan las columnas secundarias -->
                 <div v-else class="overflow-x-auto">
                     <table class="w-full text-left text-sm">
                         <thead
                             class="border-b bg-muted/40 text-xs font-medium tracking-wide text-muted-foreground uppercase"
                         >
                             <tr>
-                                <th class="px-4 py-3">Usuario</th>
-                                <th class="px-4 py-3">Identificación</th>
-                                <th class="px-4 py-3">Rol</th>
-                                <th class="px-4 py-3">Estado correo</th>
-                                <th class="px-4 py-3">Reservas</th>
-                                <th class="px-4 py-3 text-right">Acciones</th>
+                                <th class="px-3 py-3 sm:px-4">Usuario</th>
+                                <th class="hidden px-4 py-3 xl:table-cell">
+                                    Identificación
+                                </th>
+                                <th class="hidden px-4 py-3 lg:table-cell">
+                                    Rol
+                                </th>
+                                <th class="hidden px-4 py-3 sm:table-cell">
+                                    Estado
+                                </th>
+                                <th class="hidden px-4 py-3 2xl:table-cell">
+                                    Correo
+                                </th>
+                                <th class="hidden px-4 py-3 2xl:table-cell">
+                                    Reservas
+                                </th>
+                                <th class="px-3 py-3 text-right sm:px-4">
+                                    Acciones
+                                </th>
                             </tr>
                         </thead>
                         <tbody class="divide-y">
                             <tr
-                                v-for="usuario in usuariosFiltrados"
+                                v-for="usuario in usuarios.data"
                                 :key="usuario.id_usuario"
                                 class="transition-colors hover:bg-muted/30"
                                 :data-test="`fila-usuario-${usuario.id_usuario}`"
                             >
-                                <td class="px-4 py-3.5 align-middle">
+                                <td class="px-3 py-3.5 align-middle sm:px-4">
                                     <div class="flex items-center gap-3">
                                         <div
-                                            class="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-semibold text-primary"
+                                            class="hidden size-9 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-semibold text-primary lg:flex"
                                         >
                                             {{ obtenerIniciales(usuario) }}
                                         </div>
@@ -401,9 +457,7 @@ function limpiarFiltros(): void {
                                             <div
                                                 class="flex items-center gap-1.5 font-medium text-foreground"
                                             >
-                                                <span class="truncate">{{
-                                                    usuario.name
-                                                }}</span>
+                                                <span>{{ usuario.name }}</span>
                                                 <Badge
                                                     v-if="
                                                         usuario.id_usuario ===
@@ -416,17 +470,30 @@ function limpiarFiltros(): void {
                                                 </Badge>
                                             </div>
                                             <div
-                                                class="truncate text-xs text-muted-foreground"
+                                                class="max-w-40 truncate text-xs text-muted-foreground lg:max-w-56 xl:max-w-xs"
                                             >
                                                 {{ usuario.email }} · @{{
                                                     usuario.username
                                                 }}
                                             </div>
+                                            <div
+                                                class="mt-1 flex items-center gap-2 text-xs text-muted-foreground lg:hidden"
+                                            >
+                                                <span>{{
+                                                    usuario.rol?.nombre
+                                                }}</span>
+                                                <EstadoCuentaBadge
+                                                    :activo="usuario.activo"
+                                                    class="sm:hidden"
+                                                />
+                                            </div>
                                         </div>
                                     </div>
                                 </td>
 
-                                <td class="px-4 py-3.5 align-middle">
+                                <td
+                                    class="hidden px-4 py-3.5 align-middle xl:table-cell"
+                                >
                                     <div class="font-mono text-xs font-medium">
                                         {{ usuario.identificacion }}
                                     </div>
@@ -444,7 +511,9 @@ function limpiarFiltros(): void {
                                     </div>
                                 </td>
 
-                                <td class="px-4 py-3.5 align-middle">
+                                <td
+                                    class="hidden px-4 py-3.5 align-middle lg:table-cell"
+                                >
                                     <Badge
                                         variant="outline"
                                         :class="
@@ -455,7 +524,17 @@ function limpiarFiltros(): void {
                                     </Badge>
                                 </td>
 
-                                <td class="px-4 py-3.5 align-middle">
+                                <td
+                                    class="hidden px-4 py-3.5 align-middle sm:table-cell"
+                                >
+                                    <EstadoCuentaBadge
+                                        :activo="usuario.activo"
+                                    />
+                                </td>
+
+                                <td
+                                    class="hidden px-4 py-3.5 align-middle 2xl:table-cell"
+                                >
                                     <Badge
                                         v-if="usuario.email_verified_at"
                                         variant="outline"
@@ -473,14 +552,16 @@ function limpiarFiltros(): void {
                                 </td>
 
                                 <td
-                                    class="px-4 py-3.5 align-middle text-xs text-muted-foreground"
+                                    class="hidden px-4 py-3.5 align-middle text-xs text-muted-foreground 2xl:table-cell"
                                 >
                                     {{ usuario.reservas_count ?? 0 }}
                                 </td>
 
-                                <td class="px-4 py-3.5 text-right align-middle">
+                                <td
+                                    class="px-3 py-3.5 text-right align-middle sm:px-4"
+                                >
                                     <div
-                                        class="flex items-center justify-end gap-2"
+                                        class="flex items-center justify-end gap-1 sm:gap-2"
                                     >
                                         <Button
                                             variant="outline"
@@ -490,10 +571,14 @@ function limpiarFiltros(): void {
                                             <Link
                                                 :href="show(usuario.id_usuario)"
                                                 prefetch
+                                                title="Ver ficha"
                                                 :data-test="`ver-usuario-${usuario.id_usuario}`"
                                             >
                                                 <Eye class="size-3.5" />
-                                                <span>Ver</span>
+                                                <span
+                                                    class="sr-only xl:not-sr-only"
+                                                    >Ver</span
+                                                >
                                             </Link>
                                         </Button>
 
@@ -506,33 +591,31 @@ function limpiarFiltros(): void {
                                             <Link
                                                 :href="edit(usuario.id_usuario)"
                                                 prefetch
+                                                title="Editar usuario"
                                                 :data-test="`editar-usuario-${usuario.id_usuario}`"
                                             >
                                                 <Pencil class="size-3.5" />
-                                                <span>Editar</span>
+                                                <span
+                                                    class="sr-only xl:not-sr-only"
+                                                    >Editar</span
+                                                >
                                             </Link>
                                         </Button>
 
                                         <Button
-                                            v-if="puedeEliminarUsuario(usuario)"
+                                            v-if="
+                                                puedeDesactivarUsuario(usuario)
+                                            "
                                             variant="destructive"
                                             size="sm"
-                                            :disabled="
-                                                (usuario.reservas_count ?? 0) >
-                                                0
-                                            "
-                                            :title="
-                                                (usuario.reservas_count ?? 0) >
-                                                0
-                                                    ? 'No se puede eliminar un usuario con reservas asociadas'
-                                                    : 'Eliminar usuario'
-                                            "
+                                            title="Desactivar cuenta"
+                                            aria-label="Desactivar cuenta"
                                             :data-test="`eliminar-usuario-${usuario.id_usuario}`"
                                             @click="
-                                                solicitarEliminacion(usuario)
+                                                solicitarDesactivacion(usuario)
                                             "
                                         >
-                                            <Trash2 class="size-3.5" />
+                                            <UserX class="size-3.5" />
                                         </Button>
                                     </div>
                                 </td>
@@ -540,62 +623,42 @@ function limpiarFiltros(): void {
                         </tbody>
                     </table>
                 </div>
+
+                <nav
+                    v-if="usuarios.last_page > 1"
+                    class="flex flex-wrap items-center justify-center gap-1 border-t p-4"
+                    aria-label="Paginación"
+                >
+                    <template
+                        v-for="(enlace, posicion) in usuarios.links"
+                        :key="posicion"
+                    >
+                        <Button
+                            v-if="enlace.url"
+                            :variant="enlace.active ? 'default' : 'outline'"
+                            size="sm"
+                            as-child
+                        >
+                            <Link
+                                :href="enlace.url"
+                                preserve-scroll
+                                preserve-state
+                                :only="['usuarios', 'filtros']"
+                            >
+                                {{ etiquetaEnlace(enlace.label) }}
+                            </Link>
+                        </Button>
+                        <Button v-else variant="ghost" size="sm" disabled>
+                            {{ etiquetaEnlace(enlace.label) }}
+                        </Button>
+                    </template>
+                </nav>
             </CardContent>
         </Card>
 
-        <!-- Diálogo de confirmación para eliminar un usuario -->
-        <Dialog v-model:open="dialogoEliminarAbierto">
-            <DialogContent>
-                <Form
-                    v-if="usuarioParaEliminar"
-                    v-bind="destroy.form(usuarioParaEliminar.id_usuario)"
-                    :options="{ preserveScroll: true }"
-                    class="space-y-6"
-                    @success="cerrarDialogoEliminacion"
-                    v-slot="{ processing }"
-                >
-                    <DialogHeader class="space-y-3">
-                        <DialogTitle>¿Eliminar este usuario?</DialogTitle>
-                        <DialogDescription>
-                            Estás a punto de eliminar permanentemente la cuenta
-                            de
-                            <strong class="text-foreground">
-                                {{ usuarioParaEliminar.name }}
-                            </strong>
-                            (<span class="font-mono">{{
-                                usuarioParaEliminar.email
-                            }}</span
-                            >). Esta acción no se puede deshacer.
-                        </DialogDescription>
-                    </DialogHeader>
-
-                    <DialogFooter class="gap-2">
-                        <DialogClose as-child>
-                            <Button
-                                type="button"
-                                variant="secondary"
-                                @click="cerrarDialogoEliminacion"
-                            >
-                                Cancelar
-                            </Button>
-                        </DialogClose>
-
-                        <Button
-                            type="submit"
-                            variant="destructive"
-                            :disabled="processing"
-                            data-test="confirmar-eliminar-usuario"
-                        >
-                            {{
-                                processing
-                                    ? 'Eliminando...'
-                                    : 'Confirmar eliminación'
-                            }}
-                        </Button>
-                    </DialogFooter>
-                </Form>
-            </DialogContent>
-        </Dialog>
+        <DesactivarUsuarioDialog
+            v-model:open="dialogoDesactivarAbierto"
+            :usuario="usuarioParaDesactivar"
+        />
     </div>
 </template>
-

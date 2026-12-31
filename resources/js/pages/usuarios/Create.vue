@@ -27,6 +27,7 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
+import { validarContrasena } from '@/lib/validacion';
 import type { RolResumen } from '@/types';
 
 type Props = {
@@ -50,8 +51,9 @@ defineOptions({
     },
 });
 
+// Propone el rol sin privilegios; cualquier otro debe elegirse de forma explícita.
 const idRolSeleccionado = ref<string>(
-    props.roles[0] ? String(props.roles[0].id_rol) : '',
+    String(props.roles.find((rol) => rol.tipo_rol === 'Turista')?.id_rol ?? ''),
 );
 const generoSeleccionado = ref<string>('SIN_ESPECIFICAR');
 
@@ -88,8 +90,9 @@ const fechaMaximaNacimiento = computed(() => {
 
         <Form
             v-bind="store.form()"
+            :validation-timeout="500"
             class="space-y-6"
-            v-slot="{ errors, processing }"
+            v-slot="{ errors, processing, touch, validate, validating }"
         >
             <!-- Sección 1: Identidad y rol -->
             <Card>
@@ -111,6 +114,7 @@ const fechaMaximaNacimiento = computed(() => {
                             maxlength="60"
                             placeholder="Ej. Ana"
                             autocomplete="given-name"
+                            @change="validate('nombre')"
                         />
                         <InputError :message="errors.nombre" />
                     </div>
@@ -124,6 +128,7 @@ const fechaMaximaNacimiento = computed(() => {
                             maxlength="60"
                             placeholder="Ej. Pérez"
                             autocomplete="family-name"
+                            @change="validate('apellido')"
                         />
                         <InputError :message="errors.apellido" />
                     </div>
@@ -138,6 +143,7 @@ const fechaMaximaNacimiento = computed(() => {
                             required
                             maxlength="10"
                             placeholder="Máximo 10 caracteres"
+                            @change="validate('identificacion')"
                         />
                         <InputError :message="errors.identificacion" />
                     </div>
@@ -189,6 +195,7 @@ const fechaMaximaNacimiento = computed(() => {
                             maxlength="60"
                             placeholder="Ej. ana_perez"
                             autocomplete="off"
+                            @change="validate('username')"
                         />
                         <InputError :message="errors.username" />
                     </div>
@@ -203,6 +210,7 @@ const fechaMaximaNacimiento = computed(() => {
                             maxlength="255"
                             placeholder="ana@ejemplo.com"
                             autocomplete="off"
+                            @change="validate('email')"
                         />
                         <InputError :message="errors.email" />
                     </div>
@@ -215,6 +223,10 @@ const fechaMaximaNacimiento = computed(() => {
                             required
                             autocomplete="new-password"
                             placeholder="Mínimo 8 caracteres"
+                            @change="
+                                (evento: Event) =>
+                                    validarContrasena(evento, touch, validate)
+                            "
                         />
                         <InputError :message="errors.password" />
                     </div>
@@ -229,6 +241,10 @@ const fechaMaximaNacimiento = computed(() => {
                             required
                             autocomplete="new-password"
                             placeholder="Repite la contraseña"
+                            @change="
+                                (evento: Event) =>
+                                    validarContrasena(evento, touch, validate)
+                            "
                         />
                         <InputError :message="errors.password_confirmation" />
                     </div>
@@ -253,6 +269,7 @@ const fechaMaximaNacimiento = computed(() => {
                             name="telefono"
                             maxlength="20"
                             placeholder="Ej. 0991234567"
+                            @change="validate('telefono')"
                         />
                         <InputError :message="errors.telefono" />
                     </div>
@@ -266,6 +283,7 @@ const fechaMaximaNacimiento = computed(() => {
                             name="fecha_nacimiento"
                             type="date"
                             :max="fechaMaximaNacimiento"
+                            @change="validate('fecha_nacimiento')"
                         />
                         <InputError :message="errors.fecha_nacimiento" />
                     </div>
@@ -308,6 +326,7 @@ const fechaMaximaNacimiento = computed(() => {
                             name="ciudad"
                             maxlength="60"
                             placeholder="Ej. Quito"
+                            @change="validate('ciudad')"
                         />
                         <InputError :message="errors.ciudad" />
                     </div>
@@ -319,6 +338,7 @@ const fechaMaximaNacimiento = computed(() => {
                             name="pais"
                             maxlength="60"
                             placeholder="Ej. Ecuador"
+                            @change="validate('pais')"
                         />
                         <InputError :message="errors.pais" />
                     </div>
@@ -330,6 +350,7 @@ const fechaMaximaNacimiento = computed(() => {
                             name="direccion"
                             maxlength="100"
                             placeholder="Calle principal y número"
+                            @change="validate('direccion')"
                         />
                         <InputError :message="errors.direccion" />
                     </div>
@@ -337,6 +358,14 @@ const fechaMaximaNacimiento = computed(() => {
             </Card>
 
             <div class="flex items-center justify-end gap-3">
+                <p
+                    v-if="validating"
+                    class="mr-auto text-xs text-muted-foreground"
+                    role="status"
+                >
+                    Validando…
+                </p>
+
                 <Button type="button" variant="outline" as-child>
                     <Link :href="index()">Cancelar</Link>
                 </Button>
@@ -355,4 +384,3 @@ const fechaMaximaNacimiento = computed(() => {
         </Form>
     </div>
 </template>
-
