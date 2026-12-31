@@ -13,6 +13,9 @@ void createInertiaApp({
     layout: (name) => {
         switch (true) {
             case name.startsWith('catalogo/'):
+            // El boleto en el móvil y la pasarela de pruebas ocupan toda la pantalla.
+            case name === 'boletos/Digital':
+            case name.startsWith('pasarela/'):
                 return null;
             case name === 'Welcome':
             case name.startsWith('compra/'):

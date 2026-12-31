@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\Pagos\EstadoDeCompra;
 use App\Actions\Reservas\ActualizarPasajeros;
 use App\Actions\Reservas\CrearOrden;
 use App\Actions\Reservas\DatosDeCompra;
@@ -70,11 +71,17 @@ class ReservaController extends Controller
     /**
      * Muestra la reserva indicada con sus pasajeros, boletos y pagos.
      */
-    public function show(Request $request, Reserva $reserva): JsonResponse|InertiaResponse
-    {
+    public function show(
+        Request $request,
+        Reserva $reserva,
+        LiberarVencidas $liberarVencidas,
+        EstadoDeCompra $estadoDeCompra,
+    ): JsonResponse|InertiaResponse {
         Gate::authorize('view', $reserva);
 
-        $reserva->load(['viaje.ruta', 'pasajeros', 'boletos.asiento.vagon', 'pagos', 'usuario']);
+        // Si el plazo acaba de vencer, la página ya la muestra cancelada y ofrece elegir de nuevo.
+        $liberarVencidas($reserva->id_viaje);
+        $reserva->refresh()->load(['viaje.ruta', 'pasajeros', 'boletos.asiento.vagon', 'pagos', 'usuario']);
 
         if ($request->expectsJson()) {
             return response()->json($reserva);
@@ -82,12 +89,25 @@ class ReservaController extends Controller
 
         $puedeCorregir = $request->user()->can('update', $reserva) && $reserva->admiteCambios();
 
+        $usuario = $request->user();
+        $esTitular = $reserva->id_usuario === $usuario->id_usuario;
+
         return Inertia::render('reservas/Show', [
             'reserva' => $reserva,
+            'compra' => $estadoDeCompra(
+                $reserva,
+                invitado: false,
+                puedePagar: $esTitular,
+                verBoletos: $esTitular || $usuario->tienePermiso('boletos.ver'),
+                verFactura: $esTitular || $usuario->tienePermiso('pagos.ver'),
+            ),
             'puedeCancelar' => $request->user()->can('update', $reserva)
                 && $reserva->estado_reserva !== 'Cancelada'
                 && $reserva->viaje->fecha_hora_salida->isFuture(),
             'puedeCorregir' => $puedeCorregir,
+            'segundosParaPagar' => $reserva->estaPendiente() && $reserva->fecha_expiracion !== null
+                ? max(0, $reserva->fecha_expiracion->getTimestamp() - now()->getTimestamp())
+                : null,
             'tarifas' => $puedeCorregir
                 ? Tarifa::categoriasALaVenta($reserva->viaje->id_ruta, $reserva->viaje->fecha_hora_salida)
                 : [],
@@ -181,6 +201,7 @@ class ReservaController extends Controller
 
         $conflicto = match (true) {
             $reserva->estado_reserva === 'Cancelada' => 'La reserva ya está cancelada',
+            $reserva->tieneCobroEnCurso() => 'Hay un pago en línea en curso para esta reserva',
             $reserva->viaje->fecha_hora_salida->isPast() => 'No se puede cancelar la reserva de un viaje que ya partió',
             default => null,
         };

@@ -49,4 +49,7 @@ return [
     // Categorías que exigen adjuntar un documento de respaldo.
     'categorias_con_respaldo' => ['Discapacidad', 'Estudiante'],
 
+    // Firma el código QR de los boletos. Sin ella se usa la clave de la aplicación.
+    'clave_boletos' => env('BOLETOS_CLAVE'),
+
 ];

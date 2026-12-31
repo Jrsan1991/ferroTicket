@@ -1,10 +1,12 @@
 <script setup lang="ts">
-import { Form, Head, Link } from '@inertiajs/vue3';
+import { Form, Head, Link, router } from '@inertiajs/vue3';
 import {
     Ban,
     CheckCircle2,
     Clock,
+    Download,
     Eye,
+    QrCode,
     Search,
     Ticket,
     TrainFront,
@@ -16,6 +18,10 @@ import {
     show,
     update,
 } from '@/actions/App/Http/Controllers/BoletoController';
+import {
+    pdf as boletoPdf,
+    show as boletoDigital,
+} from '@/actions/App/Http/Controllers/BoletoDigitalController';
 import Heading from '@/components/Heading.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -43,10 +49,18 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
+import {
+    clasesEstadoBoleto,
+    franjaEstadoBoleto,
+    tieneBoletoDigital,
+} from '@/lib/boletos';
+import { etiquetaCategoria, formatearFechaHora } from '@/lib/compra';
+import { formatearMoneda } from '@/lib/vigencia';
 import type { Boleto, EstadoBoleto } from '@/types';
 
 type Props = {
     boletos: Boleto[];
+    buscar: string;
     puedeAnular: boolean;
     puedeVerTodos: boolean;
 };
@@ -64,46 +78,29 @@ defineOptions({
     },
 });
 
-const busqueda = ref('');
+const busqueda = ref(props.buscar);
 const filtroEstado = ref<'TODOS' | EstadoBoleto>('TODOS');
 const boletoParaAnular = ref<Boleto | null>(null);
 const dialogoAnularAbierto = ref(false);
 
-// Filtra los boletos por código, reserva, pasajero, ruta y estado seleccionado.
-const boletosFiltrados = computed(() => {
-    const termino = busqueda.value.trim().toLowerCase();
+const boletosFiltrados = computed(() =>
+    props.boletos.filter(
+        (boleto) =>
+            filtroEstado.value === 'TODOS' ||
+            boleto.estado_boleto === filtroEstado.value,
+    ),
+);
 
-    return props.boletos.filter((boleto) => {
-        if (
-            filtroEstado.value !== 'TODOS' &&
-            boleto.estado_boleto !== filtroEstado.value
-        ) {
-            return false;
-        }
+// El servidor busca por código, UUID, documento, reserva o el contenido del QR.
+function consultar(): void {
+    const texto = busqueda.value.trim();
 
-        if (!termino) {
-            return true;
-        }
-
-        const nombrePasajero = boleto.pasajero
-            ? `${boleto.pasajero.nombre} ${boleto.pasajero.apellido}`
-            : '';
-        const identificacion = boleto.pasajero?.identificacion ?? '';
-        const codigoReserva = boleto.reserva?.codigo_reserva ?? '';
-        const ruta = boleto.reserva?.viaje?.ruta;
-        const textoRuta = ruta
-            ? `${ruta.nombre} ${ruta.estacion_origen} ${ruta.estacion_destino}`
-            : '';
-
-        return [
-            boleto.codigo_boleto,
-            codigoReserva,
-            nombrePasajero,
-            identificacion,
-            textoRuta,
-        ].some((campo) => campo.toLowerCase().includes(termino));
+    router.get(index.url(), texto === '' ? {} : { buscar: texto }, {
+        preserveState: true,
+        preserveScroll: true,
+        replace: true,
     });
-});
+}
 
 // Calcula métricas rápidas por estado sobre el total de boletos recibidos.
 const resumen = computed(() => ({
@@ -136,62 +133,26 @@ function cerrarDialogoAnulacion(): void {
     boletoParaAnular.value = null;
 }
 
-// Devuelve las clases visuales correspondientes a cada estado del boleto.
-function clasesEstado(estado: EstadoBoleto): string {
-    switch (estado) {
-        case 'Emitido':
-            return 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300';
-        case 'Pendiente':
-            return 'border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300';
-        case 'Usado':
-            return 'border-sky-200 bg-sky-50 text-sky-700 dark:border-sky-500/30 dark:bg-sky-500/10 dark:text-sky-300';
-        case 'Anulado':
-            return 'border-red-200 bg-red-50 text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300';
-    }
-}
-
-// Formatea un valor monetario en dólares estadounidenses.
-function formatearMoneda(valor: string): string {
-    const numero = Number.parseFloat(valor);
-
-    if (Number.isNaN(numero)) {
-        return `$${valor}`;
-    }
-
-    return new Intl.NumberFormat('es-EC', {
-        style: 'currency',
-        currency: 'USD',
-    }).format(numero);
-}
-
-// Formatea una fecha ISO en formato legible en español.
-function formatearFechaHora(fecha: string | null | undefined): string {
-    if (!fecha) {
-        return 'Sin emitir';
-    }
-
-    return new Intl.DateTimeFormat('es-EC', {
-        dateStyle: 'medium',
-        timeStyle: 'short',
-    }).format(new Date(fecha));
-}
-
 // Limpia los filtros activos de búsqueda y estado.
 function limpiarFiltros(): void {
-    busqueda.value = '';
     filtroEstado.value = 'TODOS';
+    busqueda.value = '';
+
+    if (props.buscar !== '') {
+        consultar();
+    }
 }
 </script>
 
 <template>
     <div class="flex h-full flex-1 flex-col gap-6 rounded-xl p-4 md:p-6">
-        <Head title="Boletos" />
+        <Head :title="puedeVerTodos ? 'Boletos' : 'Mis boletos'" />
 
         <div
             class="flex flex-col justify-between gap-4 sm:flex-row sm:items-center"
         >
             <Heading
-                title="Boletos ferroviarios"
+                :title="puedeVerTodos ? 'Boletos ferroviarios' : 'Mis boletos'"
                 :description="
                     puedeVerTodos
                         ? 'Consulta, verifica y gestiona todos los boletos emitidos en el sistema.'
@@ -200,8 +161,12 @@ function limpiarFiltros(): void {
             />
         </div>
 
-        <!-- Tarjetas de resumen por estado -->
-        <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <!-- Tarjetas de resumen por estado. En el teléfono, a un viajero le estorban:
+             lo que busca son sus boletos. -->
+        <div
+            class="gap-4 sm:grid sm:grid-cols-2 lg:grid-cols-4"
+            :class="puedeVerTodos ? 'grid' : 'hidden'"
+        >
             <Card class="py-4">
                 <CardHeader
                     class="flex flex-row items-center justify-between pb-2"
@@ -292,18 +257,28 @@ function limpiarFiltros(): void {
                     <div
                         class="flex flex-col gap-3 sm:flex-row sm:items-center"
                     >
-                        <div class="relative w-full sm:w-72">
-                            <Search
-                                class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
-                            />
-                            <Input
-                                v-model="busqueda"
-                                type="search"
-                                placeholder="Buscar código, pasajero o ruta..."
-                                class="pl-9"
-                                data-test="buscar-boletos-input"
-                            />
-                        </div>
+                        <form
+                            class="flex w-full gap-2 sm:w-auto"
+                            role="search"
+                            @submit.prevent="consultar"
+                        >
+                            <div class="relative w-full sm:w-72">
+                                <Search
+                                    class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+                                />
+                                <Input
+                                    v-model="busqueda"
+                                    type="search"
+                                    placeholder="Código, UUID, cédula o reserva"
+                                    aria-label="Buscar boletos"
+                                    class="pl-9"
+                                    data-test="buscar-boletos-input"
+                                />
+                            </div>
+                            <Button type="submit" variant="outline">
+                                Buscar
+                            </Button>
+                        </form>
 
                         <Select v-model="filtroEstado">
                             <SelectTrigger
@@ -322,6 +297,9 @@ function limpiarFiltros(): void {
                                 >
                                 <SelectItem value="Usado">Usado</SelectItem>
                                 <SelectItem value="Anulado">Anulado</SelectItem>
+                                <SelectItem value="Reprogramado"
+                                    >Reprogramado</SelectItem
+                                >
                             </SelectContent>
                         </Select>
                     </div>
@@ -333,6 +311,7 @@ function limpiarFiltros(): void {
                 <div
                     v-if="boletosFiltrados.length === 0"
                     class="flex flex-col items-center justify-center gap-3 px-6 py-14 text-center"
+                    data-test="sin-boletos"
                 >
                     <div
                         class="flex size-12 items-center justify-center rounded-full bg-muted"
@@ -342,21 +321,21 @@ function limpiarFiltros(): void {
                     <div class="space-y-1">
                         <p class="font-medium text-foreground">
                             {{
-                                boletos.length === 0
+                                boletos.length === 0 && buscar === ''
                                     ? 'Aún no hay boletos registrados'
                                     : 'No se encontraron boletos con esos filtros'
                             }}
                         </p>
                         <p class="max-w-md text-sm text-muted-foreground">
                             {{
-                                boletos.length === 0
+                                boletos.length === 0 && buscar === ''
                                     ? 'Los boletos se generan automáticamente cuando se crea y confirma una reserva de viaje.'
-                                    : 'Prueba con otro término de búsqueda o restablece el filtro de estado.'
+                                    : 'La búsqueda es exacta: copia el código, el UUID o el documento completo.'
                             }}
                         </p>
                     </div>
                     <Button
-                        v-if="boletos.length > 0"
+                        v-if="boletos.length > 0 || buscar !== ''"
                         variant="outline"
                         size="sm"
                         @click="limpiarFiltros"
@@ -365,172 +344,142 @@ function limpiarFiltros(): void {
                     </Button>
                 </div>
 
-                <!-- Tabla responsiva de boletos -->
-                <div v-else class="overflow-x-auto">
-                    <table class="w-full text-left text-sm">
-                        <thead
-                            class="border-b bg-muted/40 text-xs font-medium tracking-wide text-muted-foreground uppercase"
-                        >
-                            <tr>
-                                <th class="px-4 py-3">Código / Reserva</th>
-                                <th class="px-4 py-3">Pasajero</th>
-                                <th class="px-4 py-3">Ruta y salida</th>
-                                <th class="px-4 py-3">Precio</th>
-                                <th class="px-4 py-3">Estado</th>
-                                <th class="px-4 py-3">Emisión</th>
-                                <th class="px-4 py-3 text-right">Acciones</th>
-                            </tr>
-                        </thead>
-                        <tbody class="divide-y">
-                            <tr
-                                v-for="boleto in boletosFiltrados"
-                                :key="boleto.id_boleto"
-                                class="transition-colors hover:bg-muted/30"
-                                :data-test="`fila-boleto-${boleto.id_boleto}`"
-                            >
-                                <td class="px-4 py-3.5 align-middle">
-                                    <div
-                                        class="font-mono text-xs font-semibold text-foreground"
-                                    >
-                                        {{ boleto.codigo_boleto }}
-                                    </div>
-                                    <div
-                                        v-if="boleto.reserva"
-                                        class="mt-0.5 text-xs text-muted-foreground"
-                                    >
-                                        Reserva:
-                                        <span class="font-mono">{{
-                                            boleto.reserva.codigo_reserva
-                                        }}</span>
-                                    </div>
-                                </td>
-
-                                <td class="px-4 py-3.5 align-middle">
-                                    <template v-if="boleto.pasajero">
-                                        <div
-                                            class="font-medium text-foreground"
-                                        >
-                                            {{ boleto.pasajero.nombre }}
-                                            {{ boleto.pasajero.apellido }}
-                                        </div>
-                                        <div
-                                            class="mt-0.5 text-xs text-muted-foreground"
-                                        >
-                                            ID:
-                                            {{ boleto.pasajero.identificacion }}
-                                            ·
-                                            {{ boleto.pasajero.tipo_pasajero }}
-                                        </div>
-                                    </template>
-                                    <span
-                                        v-else
-                                        class="text-xs text-muted-foreground"
-                                    >
-                                        Sin datos de pasajero
-                                    </span>
-                                </td>
-
-                                <td class="px-4 py-3.5 align-middle">
-                                    <template
-                                        v-if="boleto.reserva?.viaje?.ruta"
-                                    >
-                                        <div
-                                            class="flex items-center gap-1.5 font-medium text-foreground"
-                                        >
-                                            <TrainFront
-                                                class="size-3.5 shrink-0 text-muted-foreground"
-                                            />
-                                            <span>
-                                                {{
-                                                    boleto.reserva.viaje.ruta
-                                                        .estacion_origen
-                                                }}
-                                                →
-                                                {{
-                                                    boleto.reserva.viaje.ruta
-                                                        .estacion_destino
-                                                }}
-                                            </span>
-                                        </div>
-                                        <div
-                                            class="mt-0.5 text-xs text-muted-foreground"
-                                        >
-                                            {{
-                                                formatearFechaHora(
-                                                    boleto.reserva.viaje
-                                                        .fecha_hora_salida,
-                                                )
-                                            }}
-                                        </div>
-                                    </template>
-                                    <span
-                                        v-else
-                                        class="text-xs text-muted-foreground"
-                                    >
-                                        Ruta no disponible
-                                    </span>
-                                </td>
-
-                                <td
-                                    class="px-4 py-3.5 align-middle font-medium whitespace-nowrap"
+                <!-- Una tarjeta por boleto, con la franja del color de su estado -->
+                <ul v-else class="grid gap-4 p-4 md:grid-cols-2 xl:grid-cols-3">
+                    <li
+                        v-for="boleto in boletosFiltrados"
+                        :key="boleto.id_boleto"
+                        class="flex flex-col gap-3 rounded-lg border border-l-4 p-4 text-sm"
+                        :class="franjaEstadoBoleto(boleto.estado_boleto)"
+                        :data-test="`fila-boleto-${boleto.id_boleto}`"
+                    >
+                        <div class="flex items-start justify-between gap-2">
+                            <div>
+                                <p
+                                    v-if="boleto.pasajero"
+                                    class="font-semibold text-foreground"
                                 >
-                                    {{ formatearMoneda(boleto.precio) }}
-                                </td>
-
-                                <td class="px-4 py-3.5 align-middle">
-                                    <Badge
-                                        variant="outline"
-                                        :class="
-                                            clasesEstado(boleto.estado_boleto)
-                                        "
-                                    >
-                                        {{ boleto.estado_boleto }}
-                                    </Badge>
-                                </td>
-
-                                <td
-                                    class="px-4 py-3.5 align-middle text-xs whitespace-nowrap text-muted-foreground"
+                                    {{ boleto.pasajero.nombre }}
+                                    {{ boleto.pasajero.apellido }}
+                                </p>
+                                <p
+                                    v-if="boleto.pasajero"
+                                    class="text-xs text-muted-foreground"
                                 >
+                                    {{ boleto.pasajero.identificacion }} ·
                                     {{
-                                        formatearFechaHora(boleto.fecha_emision)
+                                        etiquetaCategoria(
+                                            boleto.pasajero.tipo_pasajero,
+                                        )
                                     }}
-                                </td>
+                                </p>
+                            </div>
+                            <Badge
+                                variant="outline"
+                                :class="
+                                    clasesEstadoBoleto(boleto.estado_boleto)
+                                "
+                            >
+                                {{ boleto.estado_boleto }}
+                            </Badge>
+                        </div>
 
-                                <td class="px-4 py-3.5 text-right align-middle">
-                                    <div
-                                        class="flex items-center justify-end gap-2"
+                        <div v-if="boleto.reserva?.viaje?.ruta">
+                            <p class="flex items-center gap-1.5 font-medium">
+                                <TrainFront
+                                    class="size-3.5 shrink-0 text-muted-foreground"
+                                />
+                                {{ boleto.reserva.viaje.ruta.estacion_origen }}
+                                →
+                                {{ boleto.reserva.viaje.ruta.estacion_destino }}
+                            </p>
+                            <p class="text-xs text-muted-foreground">
+                                {{
+                                    formatearFechaHora(
+                                        boleto.reserva.viaje.fecha_hora_salida,
+                                    )
+                                }}
+                                <template v-if="boleto.asiento">
+                                    · Vagón {{ boleto.asiento.vagon?.numero }},
+                                    asiento {{ boleto.asiento.numero }}
+                                </template>
+                            </p>
+                        </div>
+
+                        <p
+                            v-if="boleto.vigencia"
+                            class="text-xs"
+                            :class="
+                                boleto.vigencia.vigente
+                                    ? 'text-emerald-700 dark:text-emerald-300'
+                                    : 'text-muted-foreground'
+                            "
+                        >
+                            {{ boleto.vigencia.mensaje }}
+                        </p>
+
+                        <p class="flex items-center justify-between gap-2">
+                            <span class="font-mono text-xs">
+                                {{ boleto.codigo_boleto }}
+                                <span
+                                    v-if="boleto.reserva"
+                                    class="block text-muted-foreground"
+                                >
+                                    {{ boleto.reserva.codigo_reserva }}
+                                </span>
+                            </span>
+                            <span class="font-medium">
+                                {{ formatearMoneda(boleto.precio) }}
+                            </span>
+                        </p>
+
+                        <div class="mt-auto flex flex-wrap gap-2 border-t pt-3">
+                            <template
+                                v-if="tieneBoletoDigital(boleto.estado_boleto)"
+                            >
+                                <Button size="sm" as-child>
+                                    <Link
+                                        :href="boletoDigital(boleto.id_boleto)"
+                                        :data-test="`qr-boleto-${boleto.id_boleto}`"
                                     >
-                                        <Button
-                                            variant="outline"
-                                            size="sm"
-                                            as-child
-                                        >
-                                            <Link
-                                                :href="show(boleto.id_boleto)"
-                                                prefetch
-                                                :data-test="`ver-boleto-${boleto.id_boleto}`"
-                                            >
-                                                <Eye class="size-3.5" />
-                                                <span>Ver</span>
-                                            </Link>
-                                        </Button>
-
-                                        <Button
-                                            v-if="puedeAnularseBoleto(boleto)"
-                                            variant="destructive"
-                                            size="sm"
-                                            :data-test="`anular-boleto-${boleto.id_boleto}`"
-                                            @click="solicitarAnulacion(boleto)"
-                                        >
-                                            <Ban class="size-3.5" />
-                                            <span>Anular</span>
-                                        </Button>
-                                    </div>
-                                </td>
-                            </tr>
-                        </tbody>
-                    </table>
-                </div>
+                                        <QrCode class="size-3.5" />
+                                        <span>QR móvil</span>
+                                    </Link>
+                                </Button>
+                                <Button variant="outline" size="sm" as-child>
+                                    <a
+                                        :href="boletoPdf.url(boleto.id_boleto)"
+                                        download
+                                        :data-test="`pdf-boleto-${boleto.id_boleto}`"
+                                    >
+                                        <Download class="size-3.5" />
+                                        <span>PDF</span>
+                                    </a>
+                                </Button>
+                            </template>
+                            <Button variant="outline" size="sm" as-child>
+                                <Link
+                                    :href="show(boleto.id_boleto)"
+                                    prefetch
+                                    :data-test="`ver-boleto-${boleto.id_boleto}`"
+                                >
+                                    <Eye class="size-3.5" />
+                                    <span>Ver</span>
+                                </Link>
+                            </Button>
+                            <Button
+                                v-if="puedeAnularseBoleto(boleto)"
+                                variant="destructive"
+                                size="sm"
+                                :data-test="`anular-boleto-${boleto.id_boleto}`"
+                                @click="solicitarAnulacion(boleto)"
+                            >
+                                <Ban class="size-3.5" />
+                                <span>Anular</span>
+                            </Button>
+                        </div>
+                    </li>
+                </ul>
             </CardContent>
         </Card>
 

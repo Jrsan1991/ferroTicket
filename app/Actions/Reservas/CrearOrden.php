@@ -53,6 +53,11 @@ class CrearOrden
             return DB::transaction(function () use ($viaje, $pasajeros, $orden, $idsAsiento, $token, $completar, &$archivos): Reserva {
                 $viaje = Viaje::with('ruta')->whereKey($viaje->id_viaje)->lockForUpdate()->firstOrFail();
                 $cantidad = count($pasajeros);
+                $previa = SolicitudUnica::previa($orden['clave_idempotencia'] ?? null);
+
+                if ($previa !== null) {
+                    return $previa;
+                }
 
                 if (! $viaje->aceptaReservas()) {
                     throw ValidationException::withMessages(['id_viaje' => 'El viaje no admite reservas.']);

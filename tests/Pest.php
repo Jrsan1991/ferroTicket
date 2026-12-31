@@ -1,9 +1,13 @@
 <?php
 
+use App\Actions\Pagos\PasarelaSimulada;
+use App\Models\Reserva;
 use App\Models\Tarifa;
+use App\Models\TransaccionPago;
 use App\Models\Viaje;
 use Database\Factories\PasajeroFactory;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
 
 /*
@@ -92,4 +96,67 @@ function datosPasajero(array $atributos = []): array
         'tipo_pasajero' => 'Adulto',
         ...$atributos,
     ];
+}
+
+/**
+ * Orden web pendiente de un invitado, creada por el mismo camino que una compra real.
+ */
+function ordenWebPendiente(Viaje $viaje, int $pasajeros = 1): Reserva
+{
+    test()->postJson(route('compra.bloquear', $viaje), ['asientos' => asientosLibres($viaje, $pasajeros)])->assertCreated();
+    test()->postJson(route('compra.store', $viaje), [
+        'pasajeros' => array_map(fn (): array => datosPasajero(), range(1, $pasajeros)),
+        'contacto' => ['nombre' => 'Ana Paz', 'correo' => 'ana@example.com'],
+        'acepta_politica' => true,
+    ])->assertCreated();
+
+    return Reserva::latest('id_reserva')->firstOrFail();
+}
+
+/**
+ * Pide pagar en línea la orden de un invitado desde su enlace firmado.
+ *
+ * @param  array<string, string>  $fiscal
+ * @param  array<string, mixed>  $extra
+ */
+function iniciarPago(Reserva $reserva, array $fiscal = ['tipo_identificacion' => 'ConsumidorFinal'], array $extra = []): TestResponse
+{
+    return test()->postJson($reserva->urlInvitado('ordenes.cobro'), ['fiscal' => $fiscal, ...$extra]);
+}
+
+/**
+ * Entrega al webhook una notificación con las cabeceras indicadas, sin recodificar el cuerpo.
+ *
+ * @param  array<string, string>  $cabeceras
+ */
+function entregarAviso(string $cuerpo, array $cabeceras): TestResponse
+{
+    return test()->call('POST', route('webhooks.pagos'), [], [], [], [
+        'CONTENT_TYPE' => 'application/json',
+        'HTTP_ACCEPT' => 'application/json',
+        'HTTP_X_FIRMA' => $cabeceras[PasarelaSimulada::CABECERA_FIRMA],
+        'HTTP_X_FIRMA_MARCA' => $cabeceras[PasarelaSimulada::CABECERA_MARCA],
+    ], $cuerpo);
+}
+
+/**
+ * La pasarela avisa el resultado de un cobro.
+ */
+function avisarPago(TransaccionPago $transaccion, string $estado): TestResponse
+{
+    ['cuerpo' => $cuerpo, 'cabeceras' => $cabeceras] = app(PasarelaSimulada::class)->firmar($transaccion, $estado);
+
+    return entregarAviso($cuerpo, $cabeceras);
+}
+
+/**
+ * Orden de un invitado ya pagada en línea.
+ */
+function ordenPagada(?Viaje $viaje = null): Reserva
+{
+    $reserva = ordenWebPendiente($viaje ?? viajeEnVenta());
+    iniciarPago($reserva)->assertCreated();
+    avisarPago(TransaccionPago::latest('id_transaccion')->firstOrFail(), 'Aprobada')->assertOk();
+
+    return $reserva->refresh();
 }

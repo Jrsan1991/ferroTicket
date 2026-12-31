@@ -4,6 +4,7 @@ use App\Models\AtractivoTuristico;
 use App\Models\Boleto;
 use App\Models\IncidenciaOperativa;
 use App\Models\Pago;
+use App\Models\Reembolso;
 use App\Models\Reserva;
 use App\Models\Rol;
 use App\Models\RutaFerroviaria;
@@ -36,6 +37,7 @@ function peticionQueExige(string $permiso): array
         'pagos.ver' => ['getJson', route('pagos.show', Pago::factory()->create())],
         'pagos.registrar' => ['postJson', route('pagos.store')],
         'pagos.editar' => ['patchJson', route('pagos.update', Pago::factory()->create())],
+        'pagos.reembolsar' => ['putJson', route('reembolsos.update', Reembolso::factory()->create())],
         'validaciones.ver' => ['getJson', route('validaciones.index')],
         'validaciones.registrar' => ['postJson', route('validaciones.store')],
         'viajes.crear' => ['postJson', route('viajes.store')],
@@ -109,7 +111,7 @@ test('each role can do exactly what the permission matrix grants', function (str
     'Gestor' => ['Gestor', ['reservas.ver', 'boletos.ver', 'pagos.ver']],
     'Financiero' => ['Financiero', [
         'tarifas.crear', 'tarifas.editar', 'tarifas.eliminar',
-        'reservas.ver', 'boletos.ver', 'pagos.ver', 'pagos.registrar', 'pagos.editar',
+        'reservas.ver', 'boletos.ver', 'pagos.ver', 'pagos.registrar', 'pagos.editar', 'pagos.reembolsar',
     ]],
     'Agencia' => ['Agencia', ['reservas.grupales']],
 ]);

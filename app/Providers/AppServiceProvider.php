@@ -2,6 +2,10 @@
 
 namespace App\Providers;
 
+use App\Actions\Facturacion\ServicioSri;
+use App\Actions\Facturacion\SriSimulado;
+use App\Actions\Pagos\Pasarela;
+use App\Actions\Pagos\PasarelaSimulada;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Connection;
 use Illuminate\Database\SQLiteConnection;
@@ -20,6 +24,10 @@ class AppServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->respetarModoDeTransaccionSqlite();
+
+        // Entornos de prueba propios. Un conector real se registra aquí en su lugar.
+        $this->app->bind(Pasarela::class, PasarelaSimulada::class);
+        $this->app->bind(ServicioSri::class, SriSimulado::class);
     }
 
     /**

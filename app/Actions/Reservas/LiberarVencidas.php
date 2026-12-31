@@ -47,7 +47,7 @@ class LiberarVencidas
                 }
 
                 Viaje::whereKey($reserva->id_viaje)->lockForUpdate()->firstOrFail();
-                $reserva->cancelar();
+                $reserva->cancelar('Vencida');
                 $reserva->notificarTitular(
                     'Reserva vencida',
                     "Tu reserva {$reserva->codigo_reserva} venció sin pago y sus asientos volvieron a la venta.",

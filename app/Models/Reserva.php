@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Actions\Facturacion\AutorizarFactura;
+use App\Actions\Facturacion\EmitirFactura;
 use App\Notifications\AvisoOrden;
 use Database\Factories\ReservaFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -19,6 +21,8 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
+
+use function Illuminate\Support\defer;
 
 /**
  * Orden de compra de uno o varios pasajeros para un viaje.
@@ -46,10 +50,18 @@ use Illuminate\Support\Str;
  * @property string|null $version_politica
  * @property Carbon|null $politica_aceptada_en
  * @property string|null $ip_consentimiento
+ * @property string|null $clave_idempotencia
+ * @property string $estado_cobro
+ * @property string|null $motivo_cancelacion
+ * @property string|null $fiscal_tipo_identificacion
+ * @property string|null $fiscal_identificacion
+ * @property string|null $fiscal_razon_social
+ * @property string|null $fiscal_direccion
  * @property Carbon|null $created_at
  * @property-read Usuario|null $usuario
  * @property-read Viaje $viaje
  * @property-read Venta|null $venta
+ * @property-read FacturaElectronica|null $factura
  */
 #[Table('reservas', key: 'id_reserva')]
 #[Fillable([
@@ -72,8 +84,15 @@ use Illuminate\Support\Str;
     'version_politica',
     'politica_aceptada_en',
     'ip_consentimiento',
+    'clave_idempotencia',
+    'estado_cobro',
+    'motivo_cancelacion',
+    'fiscal_tipo_identificacion',
+    'fiscal_identificacion',
+    'fiscal_razon_social',
+    'fiscal_direccion',
 ])]
-#[Hidden(['ip_consentimiento'])]
+#[Hidden(['ip_consentimiento', 'clave_idempotencia'])]
 class Reserva extends Model
 {
     /** @use HasFactory<ReservaFactory> */
@@ -92,6 +111,7 @@ class Reserva extends Model
     protected $attributes = [
         'canal' => 'Web',
         'tipo_orden' => 'Individual',
+        'estado_cobro' => 'SinIniciar',
     ];
 
     /**
@@ -155,6 +175,36 @@ class Reserva extends Model
     }
 
     /**
+     * Obtiene los intentos de cobro en la pasarela.
+     *
+     * @return HasMany<TransaccionPago, $this>
+     */
+    public function transacciones(): HasMany
+    {
+        return $this->hasMany(TransaccionPago::class, 'id_reserva', 'id_reserva');
+    }
+
+    /**
+     * Obtiene la factura electrónica de la venta.
+     *
+     * @return HasOne<FacturaElectronica, $this>
+     */
+    public function factura(): HasOne
+    {
+        return $this->hasOne(FacturaElectronica::class, 'id_reserva', 'id_reserva');
+    }
+
+    /**
+     * Obtiene las devoluciones pedidas sobre lo cobrado.
+     *
+     * @return HasMany<Reembolso, $this>
+     */
+    public function reembolsos(): HasMany
+    {
+        return $this->hasMany(Reembolso::class, 'id_reserva', 'id_reserva');
+    }
+
+    /**
      * Genera un nuevo código único de reserva.
      */
     public static function generarCodigo(): string
@@ -183,13 +233,23 @@ class Reserva extends Model
     }
 
     /**
-     * Determina si la orden todavía puede corregirse: pendiente, vigente y sin pagos registrados.
+     * Determina si la orden todavía puede corregirse: pendiente, vigente, sin pagos
+     * registrados y sin un cobro en línea a medias.
      */
     public function admiteCambios(): bool
     {
         return $this->estaPendiente()
             && ! $this->haExpirado()
-            && ! $this->pagos()->whereIn('estado_pago', Pago::ESTADOS_QUE_CUENTAN)->exists();
+            && ! $this->pagos()->whereIn('estado_pago', Pago::ESTADOS_QUE_CUENTAN)->exists()
+            && ! $this->tieneCobroEnCurso();
+    }
+
+    /**
+     * Determina si quien compró está pagando ahora mismo en la pasarela.
+     */
+    public function tieneCobroEnCurso(): bool
+    {
+        return $this->transacciones()->enCurso()->exists();
     }
 
     /**
@@ -222,12 +282,23 @@ class Reserva extends Model
     }
 
     /**
-     * Confirma la reserva, emite sus boletos, registra la venta y avisa al titular.
+     * Lo cobrado que todavía no se ha devuelto ni se ha pedido devolver.
+     */
+    public function montoReembolsable(): float
+    {
+        $comprometido = (float) $this->reembolsos()->where('estado', '!=', Reembolso::RECHAZADO)->sum('monto');
+
+        return round(max($this->montoPagado() - $comprometido, 0), 2);
+    }
+
+    /**
+     * Confirma la reserva, emite y firma sus boletos, registra la venta, genera la factura
+     * y avisa al titular.
      */
     public function confirmar(): void
     {
         DB::transaction(function (): void {
-            $this->update(['estado_reserva' => 'Confirmada', 'fecha_expiracion' => null]);
+            $this->update(['estado_reserva' => 'Confirmada', 'fecha_expiracion' => null, 'estado_cobro' => 'Aprobado']);
 
             $emitidos = $this->boletos()->where('estado_boleto', 'Pendiente')->pluck('id_boleto')->all();
 
@@ -236,8 +307,15 @@ class Reserva extends Model
                 'fecha_emision' => now(),
             ]);
 
+            $this->boletos()->whereKey($emitidos)->get()
+                ->each(fn (Boleto $boleto) => $boleto->setRelation('reserva', $this)->firmar());
+
             $this->viaje->venderAsientos($emitidos);
             $this->registrarVenta();
+
+            $factura = app(EmitirFactura::class)($this);
+            // El SRI se consulta después de responder: si falla, la factura queda en cola.
+            DB::afterCommit(fn () => defer(fn () => app(AutorizarFactura::class)($factura)));
 
             $codigos = $this->boletos()->where('estado_boleto', 'Emitido')->pluck('codigo_boleto')->implode(', ');
 
@@ -250,11 +328,14 @@ class Reserva extends Model
     }
 
     /**
-     * Cancela la reserva, anula sus boletos sin usar, libera sus asientos y anula la venta.
+     * Cancela la reserva, anula sus boletos sin usar, libera sus asientos, anula la venta
+     * y pide la devolución de lo cobrado.
+     *
+     * @param  string|null  $motivo  "Vencida" o "PagoRechazado"; null cuando se cancela a propósito.
      */
-    public function cancelar(): void
+    public function cancelar(?string $motivo = null): void
     {
-        DB::transaction(function (): void {
+        DB::transaction(function () use ($motivo): void {
             $anulados = $this->boletos()
                 ->whereIn('estado_boleto', Boleto::ESTADOS_OCUPAN_ASIENTO)
                 ->pluck('id_boleto')
@@ -265,8 +346,14 @@ class Reserva extends Model
                 Viaje::whereKey($this->id_viaje)->lockForUpdate()->firstOrFail()->liberarAsientos($anulados);
             }
 
+            $this->transacciones()->where('estado', TransaccionPago::INICIADA)->update([
+                'estado' => TransaccionPago::ABANDONADA,
+                'resuelta_en' => now(),
+            ]);
+
             $this->venta()->update(['estado' => 'Anulada']);
-            $this->update(['estado_reserva' => 'Cancelada', 'fecha_expiracion' => null]);
+            $this->update(['estado_reserva' => 'Cancelada', 'fecha_expiracion' => null, 'motivo_cancelacion' => $motivo]);
+            Reembolso::solicitar($this, 'Cancelación de la orden');
 
             // Sin viaje no hay razón para conservar los documentos de respaldo.
             $this->pasajeros()->whereNotNull('documento_respaldo')->get()->each->borrarRespaldo();
@@ -285,13 +372,15 @@ class Reserva extends Model
      * Enlace firmado con el que un invitado gestiona su orden sin tener cuenta.
      *
      * Caduca el día siguiente al viaje, porque la página muestra datos personales.
+     *
+     * @param  array<string, string>  $parametros  Los que pida la ruta además de la orden.
      */
-    public function urlInvitado(string $nombreRuta = 'ordenes.show'): string
+    public function urlInvitado(string $nombreRuta = 'ordenes.show', array $parametros = []): string
     {
         return URL::temporarySignedRoute(
             $nombreRuta,
             $this->viaje->fecha_hora_salida->copy()->addDay(),
-            ['reserva' => $this->codigo_reserva],
+            ['reserva' => $this->codigo_reserva, ...$parametros],
         );
     }
 

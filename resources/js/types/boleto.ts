@@ -1,6 +1,25 @@
 // Tipos de dominio asociados al modelo Boleto y sus relaciones cargadas.
 
-export type EstadoBoleto = 'Pendiente' | 'Emitido' | 'Usado' | 'Anulado';
+export type EstadoBoleto =
+    | 'Pendiente'
+    | 'Emitido'
+    | 'Usado'
+    | 'Anulado'
+    | 'Reprogramado';
+
+export type Vigencia = {
+    estado:
+        | 'Vigente'
+        | 'PendienteDePago'
+        | 'Usado'
+        | 'Anulado'
+        | 'Reprogramado'
+        | 'ViajeCancelado'
+        | 'ViajeSuspendido'
+        | 'Vencido';
+    vigente: boolean;
+    mensaje: string;
+};
 
 export type RutaFerroviariaResumen = {
     id_ruta: number;
@@ -88,6 +107,8 @@ export type Boleto = {
     id_pasajero: number;
     id_tarifa: number;
     codigo_boleto: string;
+    uuid: string;
+    vigencia?: Vigencia;
     precio: string;
     porcentaje_descuento: string;
     estado_boleto: EstadoBoleto;

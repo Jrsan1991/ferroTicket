@@ -68,7 +68,8 @@ describe('store', function () {
         ],
         'another day' => [
             fn () => Boleto::factory()->for(Reserva::factory()->for(Viaje::factory()->state(['fecha_hora_salida' => now()->addDays(2)->setTime(9, 30)]))->confirmada())->create(),
-            'El boleto corresponde al viaje del '.now()->addDays(2)->format('Y-m-d').' 09:30.',
+            // La salida se guarda en UTC y se informa con la hora de Ecuador.
+            'El boleto corresponde al viaje del '.now()->addDays(2)->format('Y-m-d').' 04:30.',
         ],
     ]);
 

@@ -3,12 +3,16 @@
 use App\Http\Controllers\AtractivoTuristicoController;
 use App\Http\Controllers\BitacoraAuditoriaController;
 use App\Http\Controllers\BoletoController;
+use App\Http\Controllers\BoletoDigitalController;
 use App\Http\Controllers\CapacidadViajeController;
 use App\Http\Controllers\CatalogoTuristicoController;
+use App\Http\Controllers\CobroController;
 use App\Http\Controllers\CompraController;
+use App\Http\Controllers\ConciliacionController;
 use App\Http\Controllers\ConsentimientoController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\EstacionController;
+use App\Http\Controllers\FacturaController;
 use App\Http\Controllers\FrecuenciaController;
 use App\Http\Controllers\IncidenciaOperativaController;
 use App\Http\Controllers\MatrizPermisoController;
@@ -16,7 +20,9 @@ use App\Http\Controllers\NotificacionController;
 use App\Http\Controllers\OrdenController;
 use App\Http\Controllers\PagoController;
 use App\Http\Controllers\PasajeroController;
+use App\Http\Controllers\PasarelaSimuladaController;
 use App\Http\Controllers\PortalController;
+use App\Http\Controllers\ReembolsoController;
 use App\Http\Controllers\ReglaDescuentoController;
 use App\Http\Controllers\ReservaController;
 use App\Http\Controllers\RolController;
@@ -27,6 +33,7 @@ use App\Http\Controllers\UsuarioController;
 use App\Http\Controllers\ValidacionAbordajeController;
 use App\Http\Controllers\VentaController;
 use App\Http\Controllers\ViajeController;
+use App\Http\Controllers\WebhookPagoController;
 use App\Http\Middleware\RequiereConsentimientoLopdp;
 use Illuminate\Foundation\Http\Middleware\HandlePrecognitiveRequests;
 use Illuminate\Support\Facades\Route;
@@ -48,6 +55,23 @@ Route::controller(OrdenController::class)->middleware('signed')->prefix('ordenes
     Route::get('/', 'show')->name('show');
     Route::put('/', 'update')->name('update');
     Route::delete('/', 'destroy')->name('destroy');
+});
+
+// Pago, boletos y factura de un invitado, con sus propios enlaces firmados.
+Route::middleware('signed')->prefix('ordenes/{reserva:codigo_reserva}')->name('ordenes.')->group(function () {
+    Route::post('cobro', [CobroController::class, 'storeInvitado'])->middleware('throttle:10,1,cobro')->name('cobro');
+    Route::get('boletos/{boleto:uuid}', [BoletoDigitalController::class, 'invitado'])->name('boletos.show');
+    Route::get('boletos/{boleto:uuid}/pdf', [BoletoDigitalController::class, 'pdfInvitado'])->name('boletos.pdf');
+    Route::get('factura/{formato}', [FacturaController::class, 'invitado'])->whereIn('formato', ['xml', 'ride'])->name('factura');
+});
+
+// Aviso de la pasarela: se autentica con su firma, sin sesión ni token CSRF.
+Route::post('webhooks/pagos', WebhookPagoController::class)->middleware('throttle:120,1,webhook-pagos')->name('webhooks.pagos');
+
+// Pasarela del entorno de pruebas (responde 404 en producción).
+Route::controller(PasarelaSimuladaController::class)->middleware('signed')->prefix('pasarela-simulada/{transaccion:referencia}')->name('pasarela.')->group(function () {
+    Route::get('/', 'show')->name('show');
+    Route::post('/', 'store')->name('store');
 });
 
 // Fuera del grupo "verified": el segundo factor y el consentimiento se piden antes que cualquier otra cosa.
@@ -105,6 +129,17 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ->except(['edit', 'destroy'])
         ->middlewareFor(['create', 'store'], RequiereConsentimientoLopdp::class);
     Route::put('reservas/{reserva}/pasajeros', [ReservaController::class, 'actualizarPasajeros'])->name('reservas.pasajeros.update');
+    Route::post('reservas/{reserva}/cobro', [CobroController::class, 'store'])
+        ->middleware([RequiereConsentimientoLopdp::class, 'throttle:10,1,cobro'])
+        ->name('reservas.cobro');
+    Route::get('reservas/{reserva}/factura/{formato}', [FacturaController::class, 'show'])
+        ->whereIn('formato', ['xml', 'ride'])
+        ->name('reservas.factura');
+
+    Route::get('conciliacion', ConciliacionController::class)->name('conciliacion.index');
+    Route::post('facturas/{factura}/reintentar', [FacturaController::class, 'reintentar'])->name('facturas.reintentar');
+    Route::apiResource('reembolsos', ReembolsoController::class)
+        ->only(['store', 'update']);
 
     Route::apiResource('pasajeros', PasajeroController::class)
         ->only(['index', 'show', 'update']);
@@ -116,6 +151,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     Route::apiResource('boletos', BoletoController::class)
         ->only(['index', 'show', 'update']);
+    Route::get('boletos/{boleto}/digital', [BoletoDigitalController::class, 'show'])->name('boletos.digital');
+    Route::get('boletos/{boleto}/pdf', [BoletoDigitalController::class, 'pdf'])->name('boletos.pdf');
 
     Route::apiResource('pagos', PagoController::class)
         ->except(['destroy'])

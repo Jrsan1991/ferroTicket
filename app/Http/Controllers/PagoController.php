@@ -203,6 +203,10 @@ class PagoController extends Controller
             throw ValidationException::withMessages(['id_reserva' => 'La reserva ha expirado.']);
         }
 
+        if ($reserva->tieneCobroEnCurso()) {
+            throw ValidationException::withMessages(['id_reserva' => 'Hay un pago en línea en curso para esta reserva.']);
+        }
+
         $saldo = $reserva->saldoPendiente();
 
         if ($monto > $saldo) {

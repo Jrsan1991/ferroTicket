@@ -60,6 +60,14 @@ class Tarifa extends Model
     public const TIPO_BASE = 'Adulto';
 
     /**
+     * Nombre de una categoría tal como se muestra al público.
+     */
+    public static function etiquetaTipo(string $tipo): string
+    {
+        return $tipo === 'Nino' ? 'Niño' : $tipo;
+    }
+
+    /**
      * Obtiene la ruta ferroviaria a la que aplica esta tarifa.
      *
      * @return BelongsTo<RutaFerroviaria, $this>

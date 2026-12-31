@@ -6,6 +6,7 @@ use App\Models\Reserva;
 use App\Models\Usuario;
 use App\Models\Viaje;
 use Illuminate\Database\Eloquent\Factories\Factory;
+use Illuminate\Support\Str;
 
 /**
  * @extends Factory<Reserva>
@@ -22,7 +23,8 @@ class ReservaFactory extends Factory
         return [
             'id_usuario' => Usuario::factory(),
             'id_viaje' => Viaje::factory(),
-            'codigo_reserva' => fake()->unique()->bothify('RES-??????????'),
+            // En mayúsculas, como los genera Reserva::generarCodigo().
+            'codigo_reserva' => Str::upper(fake()->unique()->bothify('RES-??????????')),
             'cantidad_pasajeros' => 1,
             'monto_total' => fake()->randomFloat(2, 5, 60),
             'subtotal' => fn (array $attributes) => $attributes['monto_total'],

@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { Form, Head, Link, setLayoutProps } from '@inertiajs/vue3';
-import { ArrowLeft, Ban, Clock, TrainFront } from '@lucide/vue';
+import { Form, Head, Link, router, setLayoutProps } from '@inertiajs/vue3';
+import { ArrowLeft, Ban, TrainFront } from '@lucide/vue';
 import { computed, ref, watchEffect } from 'vue';
 import {
     index,
@@ -11,7 +11,9 @@ import { show as mostrarBoleto } from '@/actions/App/Http/Controllers/BoletoCont
 import { respaldo } from '@/actions/App/Http/Controllers/PasajeroController';
 import { actualizarPasajeros } from '@/actions/App/Http/Controllers/ReservaController';
 import EditorPasajeros from '@/components/compra/EditorPasajeros.vue';
+import PanelCompra from '@/components/compra/PanelCompra.vue';
 import ResumenImportes from '@/components/compra/ResumenImportes.vue';
+import TemporizadorBloqueo from '@/components/compra/TemporizadorBloqueo.vue';
 import Heading from '@/components/Heading.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -38,6 +40,7 @@ import {
 } from '@/lib/compra';
 import type {
     BreadcrumbItem,
+    EstadoCompra,
     Importes,
     PasajeroFormulario,
     PasajeroResumen,
@@ -47,8 +50,10 @@ import type {
 
 type Props = {
     reserva: Reserva;
+    compra: EstadoCompra;
     puedeCancelar: boolean;
     puedeCorregir: boolean;
+    segundosParaPagar: number | null;
     tarifas: TarifaCategoria[];
     categoriasConRespaldo: string[];
 };
@@ -242,17 +247,12 @@ function formatearFechaHora(fecha: string | null | undefined): string {
                             formatearFechaHora(reserva.created_at)
                         }}</span>
                     </div>
-                    <div
-                        v-if="
-                            reserva.estado_reserva === 'Pendiente' &&
-                            reserva.fecha_expiracion
-                        "
-                        class="flex items-center gap-2 rounded-md bg-amber-50 p-2 text-xs text-amber-700 dark:bg-amber-500/10 dark:text-amber-300"
-                    >
-                        <Clock class="size-4 shrink-0" />
-                        Vence el
-                        {{ formatearFechaHora(reserva.fecha_expiracion) }}
-                    </div>
+                    <TemporizadorBloqueo
+                        v-if="segundosParaPagar !== null"
+                        :segundos="segundosParaPagar"
+                        texto="Quedan para pagar:"
+                        @vencido="router.reload()"
+                    />
                     <ResumenImportes
                         v-if="importes"
                         :importes="importes"
@@ -291,6 +291,8 @@ function formatearFechaHora(fecha: string | null | undefined): string {
                 </CardContent>
             </Card>
         </div>
+
+        <PanelCompra :compra="compra" />
 
         <Card>
             <CardHeader

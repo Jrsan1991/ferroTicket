@@ -2,8 +2,10 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\Boletos\FirmaBoleto;
 use App\Models\BitacoraAuditoria;
 use App\Models\Boleto;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -15,21 +17,25 @@ use Inertia\Response as InertiaResponse;
 class BoletoController extends Controller
 {
     /**
-     * Muestra un listado de los boletos, del más reciente al más antiguo.
+     * Muestra un listado de los boletos, del más reciente al más antiguo, con su vigencia.
      *
-     * Los usuarios sin el permiso boletos.ver solo obtienen los boletos de sus propias reservas.
+     * Los usuarios sin el permiso boletos.ver solo obtienen los boletos de sus propias
+     * reservas. Puede buscarse por código, UUID, documento del pasajero u orden.
      */
     public function index(Request $request): JsonResponse|InertiaResponse
     {
         Gate::authorize('viewAny', Boleto::class);
 
         $usuario = $request->user();
+        $buscar = trim((string) ($request->validate(['buscar' => ['nullable', 'string', 'max:200']])['buscar'] ?? ''));
 
-        $boletos = Boleto::with(['pasajero', 'tarifa', 'reserva.viaje.ruta'])
+        $boletos = Boleto::with(['pasajero', 'tarifa', 'asiento.vagon', 'reserva.viaje.ruta'])
             ->unless($usuario->tienePermiso('boletos.ver'), fn ($query) => $query
                 ->whereRelation('reserva', 'id_usuario', $usuario->id_usuario))
+            ->when($buscar !== '', fn (Builder $query) => $this->buscar($query, $buscar))
             ->latest()
-            ->get();
+            ->get()
+            ->each(fn (Boleto $boleto) => $boleto->setAttribute('vigencia', $boleto->vigencia()));
 
         if ($request->expectsJson()) {
             return response()->json($boletos);
@@ -37,9 +43,30 @@ class BoletoController extends Controller
 
         return Inertia::render('boletos/Index', [
             'boletos' => $boletos,
+            'buscar' => $buscar,
             'puedeAnular' => $usuario->tienePermiso('boletos.anular'),
             'puedeVerTodos' => $usuario->tienePermiso('boletos.ver'),
         ]);
+    }
+
+    /**
+     * Coincidencias exactas, para que se resuelvan con los índices.
+     *
+     * @param  Builder<Boleto>  $query
+     * @return Builder<Boleto>
+     */
+    protected function buscar(Builder $query, string $texto): Builder
+    {
+        // Lo leído de un QR solo sirve si su firma es auténtica.
+        if (FirmaBoleto::esContenidoQr($texto)) {
+            return $query->whereKey(FirmaBoleto::verificar($texto)->id_boleto ?? 0);
+        }
+
+        return $query->where(fn (Builder $opciones) => $opciones
+            ->where('codigo_boleto', mb_strtoupper($texto))
+            ->orWhere('uuid', mb_strtolower($texto))
+            ->orWhereRelation('pasajero', 'identificacion', $texto)
+            ->orWhereRelation('reserva', 'codigo_reserva', mb_strtoupper($texto)));
     }
 
     /**
@@ -50,6 +77,7 @@ class BoletoController extends Controller
         Gate::authorize('view', $boleto);
 
         $boleto->load(['pasajero', 'tarifa', 'asiento.vagon', 'reserva.viaje.ruta.paradas', 'validaciones.usuario']);
+        $boleto->setAttribute('vigencia', $boleto->vigencia());
 
         if ($request->expectsJson()) {
             return response()->json($boleto);
@@ -74,8 +102,12 @@ class BoletoController extends Controller
             'estado_boleto' => ['required', Rule::in(['Anulado'])],
         ]);
 
-        if (! $boleto->puedeAnularse()) {
-            $mensaje = "No se puede anular un boleto en estado {$boleto->estado_boleto}";
+        $pagandose = $boleto->estado_boleto === 'Pendiente' && $boleto->reserva->tieneCobroEnCurso();
+
+        if (! $boleto->puedeAnularse() || $pagandose) {
+            $mensaje = $pagandose
+                ? 'No se puede anular un boleto mientras su orden se está pagando'
+                : "No se puede anular un boleto en estado {$boleto->estado_boleto}";
 
             if ($request->expectsJson()) {
                 return response()->json(['mensaje' => $mensaje], 409);

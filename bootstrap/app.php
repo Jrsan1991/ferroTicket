@@ -19,6 +19,9 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->encryptCookies(except: ['appearance', 'sidebar_state']);
 
+        // La pasarela de pagos no tiene sesión: su aviso se autentica con la firma que trae.
+        $middleware->preventRequestForgery(except: ['webhooks/pagos']);
+
         // Al cambiar o restablecer la contraseña se cierran las demás sesiones de la cuenta.
         $middleware->authenticateSessions();
 

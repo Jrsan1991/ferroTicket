@@ -10,3 +10,4 @@ Artisan::command('inspire', function () {
 
 // Los asientos retenidos o reservados sin pago vuelven solos a la venta.
 Schedule::command('reservas:liberar-vencidas')->everyMinute()->withoutOverlapping();
+Schedule::command('facturas:reintentar')->everyMinute()->withoutOverlapping();

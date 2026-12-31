@@ -20,6 +20,14 @@ export function formatearHora(fecha: string): string {
     }).format(new Date(fecha));
 }
 
+// Identifica un envío para que pulsar dos veces no cree dos órdenes. No usa randomUUID
+// porque los navegadores solo lo ofrecen en conexiones seguras.
+export function nuevaClave(): string {
+    return Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) =>
+        byte.toString(16).padStart(2, '0'),
+    ).join('');
+}
+
 export function etiquetaCategoria(tipo: string): string {
     return tipo === 'Nino' ? 'Niño' : tipo;
 }

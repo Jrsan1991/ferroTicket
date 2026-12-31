@@ -2,6 +2,7 @@
 import { Head, router } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 import EditorPasajeros from '@/components/compra/EditorPasajeros.vue';
+import PanelCompra from '@/components/compra/PanelCompra.vue';
 import ResumenImportes from '@/components/compra/ResumenImportes.vue';
 import TemporizadorBloqueo from '@/components/compra/TemporizadorBloqueo.vue';
 import { Badge } from '@/components/ui/badge';
@@ -31,6 +32,7 @@ import {
 } from '@/lib/compra';
 import { formatearMoneda } from '@/lib/vigencia';
 import type {
+    EstadoCompra,
     PasajeroFormulario,
     TarifaCategoria,
     TipoDocumento,
@@ -75,6 +77,7 @@ type Props = {
         pasajeros: PasajeroOrden[];
     };
     puedeCorregir: boolean;
+    compra: EstadoCompra;
     enlaces: { actualizar: string; cancelar: string };
     tarifas: TarifaCategoria[];
     categoriasConRespaldo: string[];
@@ -83,6 +86,12 @@ type Props = {
 const props = defineProps<Props>();
 
 const editando = ref(false);
+
+const textoTemporizador = computed(() =>
+    props.compra.cobro && !props.compra.cobro.motivo
+        ? 'Paga en línea o en la taquilla antes de que termine este tiempo:'
+        : 'Paga en la taquilla antes de que termine este tiempo:',
+);
 
 function asientoDe(pasajero: PasajeroOrden): string {
     return pasajero.asiento === null
@@ -149,7 +158,7 @@ function actualizar(): void {
         <TemporizadorBloqueo
             v-if="orden.segundos_para_pagar !== null"
             :segundos="orden.segundos_para_pagar"
-            texto="Paga en la taquilla antes de que termine este tiempo:"
+            :texto="textoTemporizador"
             @vencido="actualizar"
         />
 
@@ -159,6 +168,8 @@ function actualizar(): void {
                 También lo enviamos a {{ orden.correo_contacto }}.
             </template>
         </p>
+
+        <PanelCompra :compra="compra" />
 
         <Card>
             <CardHeader>

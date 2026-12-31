@@ -20,6 +20,7 @@ import {
     Users,
     Store,
     Receipt,
+    Scale,
 } from '@lucide/vue';
 import { computed } from 'vue';
 import { index as atractivosIndex } from '@/actions/App/Http/Controllers/AtractivoTuristicoController';
@@ -50,6 +51,7 @@ import {
     SidebarMenuItem,
 } from '@/components/ui/sidebar';
 import { dashboard, taquilla } from '@/routes';
+import { index as conciliacionIndex } from '@/routes/conciliacion';
 import { index as ventasIndex } from '@/routes/ventas';
 import type { NavItem } from '@/types';
 
@@ -75,6 +77,7 @@ const puedeVerBitacora = computed(() => tienePermiso('bitacora.ver'));
 const puedeVerValidaciones = computed(() => tienePermiso('validaciones.ver'));
 const puedeVerIncidencias = computed(() => tienePermiso('incidencias.ver'));
 const puedeVender = computed(() => tienePermiso('ventas.registrar'));
+const puedeConciliar = computed(() => tienePermiso('pagos.ver'));
 const puedeVerVentas = computed(
     () => puedeVender.value || tienePermiso('pagos.ver'),
 );
@@ -120,6 +123,9 @@ const mainNavItems = computed<NavItem[]>(() => [
         : []),
     ...(puedeVerVentas.value
         ? [{ title: 'Ventas', href: ventasIndex(), icon: Receipt }]
+        : []),
+    ...(puedeConciliar.value
+        ? [{ title: 'Conciliación', href: conciliacionIndex(), icon: Scale }]
         : []),
     {
         title: 'Boletos',

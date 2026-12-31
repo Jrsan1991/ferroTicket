@@ -28,6 +28,7 @@ import {
     etiquetaCategoria,
     etiquetaDocumento,
     formatearFechaHora,
+    nuevaClave,
     nuevoPasajero,
 } from '@/lib/compra';
 import { formatearMoneda } from '@/lib/vigencia';
@@ -49,6 +50,7 @@ type Props = {
     maxPasajeros: number;
     minutosBloqueo: number;
     categoriasConRespaldo: string[];
+    pagoEnLinea: boolean;
     comprador: {
         nombre: string;
         correo: string;
@@ -94,7 +96,9 @@ const form = useForm<{
     pasajeros: PasajeroFormulario[];
     contacto: { nombre: string; correo: string; telefono: string };
     acepta_politica: boolean;
+    clave_idempotencia: string;
 }>({
+    clave_idempotencia: nuevaClave(),
     pasajeros: [],
     contacto: {
         nombre: props.comprador?.nombre ?? '',
@@ -586,8 +590,12 @@ const erroresGenerales = computed(() =>
                             :error="errores.acepta_politica"
                         />
                         <p class="text-sm text-muted-foreground">
-                            El pago se hace en la taquilla. La orden se anula
-                            sola si no se paga a tiempo.
+                            {{
+                                pagoEnLinea
+                                    ? 'Al confirmar podrás pagar en línea o en la taquilla.'
+                                    : 'El pago se hace en la taquilla.'
+                            }}
+                            La orden se anula sola si no se paga a tiempo.
                         </p>
                     </CardContent>
                 </Card>

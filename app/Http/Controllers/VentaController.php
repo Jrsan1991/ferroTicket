@@ -2,10 +2,14 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\Facturacion\DatosFiscales;
+use App\Actions\Reservas\CalcularImportes;
 use App\Actions\Reservas\DatosDeCompra;
 use App\Actions\Reservas\LiberarVencidas;
+use App\Actions\Reservas\SolicitudUnica;
 use App\Actions\Ventas\RegistrarVentaTaquilla;
 use App\Models\BitacoraAuditoria;
+use App\Models\Reserva;
 use App\Models\Tarifa;
 use App\Models\Venta;
 use App\Models\Viaje;
@@ -100,19 +104,47 @@ class VentaController extends Controller
             'metodosPago' => self::METODOS_PAGO,
             'caja' => $request->session()->get('caja', 'Caja 1'),
             'maxPasajeros' => $request->user()->maximoPasajeros(),
+            'limiteConsumidorFinal' => (float) config('facturacion.limite_consumidor_final'),
         ]);
     }
 
     /**
      * Registra una venta presencial: ocupa los asientos, cobra y emite los boletos.
+     *
+     * Enviar dos veces el mismo formulario no cobra dos veces.
      */
     public function store(
         Request $request,
         DatosDeCompra $datosDeCompra,
         RegistrarVentaTaquilla $registrarVenta,
+        DatosFiscales $datosFiscales,
+        CalcularImportes $calcularImportes,
     ): JsonResponse|RedirectResponse {
         Gate::authorize('create', Venta::class);
 
+        $huella = SolicitudUnica::huella(
+            $request->input('clave_idempotencia'),
+            "taquilla|{$request->user()->id_usuario}|{$request->integer('id_viaje')}",
+            (array) $request->input('pasajeros.*.identificacion'),
+        );
+
+        return SolicitudUnica::enTurno($huella, function () use ($request, $datosDeCompra, $registrarVenta, $datosFiscales, $calcularImportes, $huella) {
+            $previa = SolicitudUnica::previa($huella);
+
+            return $previa !== null
+                ? $this->respuesta($request, $previa)
+                : $this->vender($request, $datosDeCompra, $registrarVenta, $datosFiscales, $calcularImportes, $huella);
+        });
+    }
+
+    protected function vender(
+        Request $request,
+        DatosDeCompra $datosDeCompra,
+        RegistrarVentaTaquilla $registrarVenta,
+        DatosFiscales $datosFiscales,
+        CalcularImportes $calcularImportes,
+        ?string $huella,
+    ): JsonResponse|RedirectResponse {
         $datos = $request->validate([
             'id_viaje' => ['required', 'integer', 'exists:viajes,id_viaje'],
             ...$datosDeCompra->reglasPasajeros($request->user()->maximoPasajeros()),
@@ -130,6 +162,17 @@ class VentaController extends Controller
         // El documento de cada descuento lo revisa en persona quien atiende la taquilla.
         $datosDeCompra->comprobarElegibilidad($viaje, $datos['pasajeros'], exigirRespaldo: false);
 
+        // Los datos de factura son opcionales: sin ellos se propone consumidor final o el primer pasajero.
+        $tipoFiscal = $request->input('fiscal.tipo_identificacion');
+        $fiscal = [];
+
+        if (is_string($tipoFiscal) && $tipoFiscal !== '') {
+            $total = $calcularImportes($viaje, array_column($datos['pasajeros'], 'tipo_pasajero'))['monto_total'];
+            $fiscal = $datosFiscales->atributos(
+                $request->validate($datosFiscales->reglas($tipoFiscal, $total))['fiscal'],
+            );
+        }
+
         $titular = $datos['pasajeros'][0];
 
         $reserva = $registrarVenta(
@@ -144,6 +187,8 @@ class VentaController extends Controller
             [
                 'nombre_contacto' => $datos['contacto']['nombre'] ?? "{$titular['nombre']} {$titular['apellido']}",
                 'correo_contacto' => $datos['contacto']['correo'] ?? null,
+                'clave_idempotencia' => $huella,
+                ...$fiscal,
             ],
             empty($datos['asientos']) ? null : array_map(intval(...), $datos['asientos']),
         );
@@ -151,8 +196,19 @@ class VentaController extends Controller
         $request->session()->put('caja', $datos['caja']);
         BitacoraAuditoria::registrar('Crear', $reserva, valoresNuevos: $reserva->toArray());
 
+        return $this->respuesta($request, $reserva);
+    }
+
+    /**
+     * El comprobante de la venta, recién hecha o hecha por un envío anterior.
+     */
+    protected function respuesta(Request $request, Reserva $reserva): JsonResponse|RedirectResponse
+    {
         if ($request->expectsJson()) {
-            return response()->json($reserva->load(['viaje.ruta', 'pasajeros', 'boletos', 'venta']), 201);
+            return response()->json(
+                $reserva->load(['viaje.ruta', 'pasajeros', 'boletos', 'venta']),
+                $reserva->wasRecentlyCreated ? 201 : 200,
+            );
         }
 
         Inertia::flash('toast', ['type' => 'success', 'message' => "Venta {$reserva->codigo_reserva} registrada por \${$reserva->monto_total}."]);
@@ -170,6 +226,6 @@ class VentaController extends Controller
                 ->all(),
         ]);
 
-        return to_route('taquilla', ['viaje' => $viaje->id_viaje]);
+        return to_route('taquilla', ['viaje' => $reserva->id_viaje]);
     }
 }

@@ -22,6 +22,10 @@ import {
     show,
     update,
 } from '@/actions/App/Http/Controllers/BoletoController';
+import {
+    pdf as boletoPdf,
+    show as boletoDigital,
+} from '@/actions/App/Http/Controllers/BoletoDigitalController';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -42,7 +46,9 @@ import {
     DialogTrigger,
 } from '@/components/ui/dialog';
 import { Separator } from '@/components/ui/separator';
-import type { Boleto, BreadcrumbItem, EstadoBoleto } from '@/types';
+import { clasesEstadoBoleto, tieneBoletoDigital } from '@/lib/boletos';
+import { etiquetaCategoria } from '@/lib/compra';
+import type { Boleto, BreadcrumbItem } from '@/types';
 
 type Props = {
     boleto: Boleto;
@@ -81,22 +87,12 @@ const paradasIntermedias = computed(() =>
 );
 const validaciones = computed(() => props.boleto.validaciones ?? []);
 
-// Determina si el boleto se encuentra vigente para abordar.
-const estaVigente = computed(() => props.boleto.estado_boleto === 'Emitido');
-
-// Devuelve las clases visuales según el estado del boleto.
-function clasesEstado(estado: EstadoBoleto): string {
-    switch (estado) {
-        case 'Emitido':
-            return 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300';
-        case 'Pendiente':
-            return 'border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300';
-        case 'Usado':
-            return 'border-sky-200 bg-sky-50 text-sky-700 dark:border-sky-500/30 dark:bg-sky-500/10 dark:text-sky-300';
-        case 'Anulado':
-            return 'border-red-200 bg-red-50 text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300';
-    }
-}
+// El estado solo no basta: un viaje cancelado o pasado también invalida el boleto.
+const estaVigente = computed(
+    () =>
+        props.boleto.vigencia?.vigente ??
+        props.boleto.estado_boleto === 'Emitido',
+);
 
 // Formatea un valor numérico como moneda USD.
 function formatearMoneda(valor: string | undefined): string {
@@ -271,7 +267,7 @@ function imprimirBoleto(): void {
                     <Badge
                         variant="outline"
                         class="px-3 py-1 text-xs font-semibold"
-                        :class="clasesEstado(boleto.estado_boleto)"
+                        :class="clasesEstadoBoleto(boleto.estado_boleto)"
                     >
                         {{ boleto.estado_boleto }}
                     </Badge>
@@ -459,6 +455,29 @@ function imprimirBoleto(): void {
                         <QrCode class="size-16 text-foreground" />
                     </div>
 
+                    <div
+                        v-if="tieneBoletoDigital(boleto.estado_boleto)"
+                        class="flex flex-wrap justify-center gap-2 print:hidden"
+                    >
+                        <Button size="sm" as-child>
+                            <Link
+                                :href="boletoDigital(boleto.id_boleto)"
+                                data-test="ver-qr"
+                            >
+                                Ver código QR
+                            </Link>
+                        </Button>
+                        <Button variant="outline" size="sm" as-child>
+                            <a
+                                :href="boletoPdf.url(boleto.id_boleto)"
+                                download
+                                data-test="descargar-pdf"
+                            >
+                                Descargar PDF
+                            </a>
+                        </Button>
+                    </div>
+
                     <div class="space-y-1">
                         <p
                             class="font-mono text-xs font-semibold break-all text-foreground"
@@ -466,22 +485,7 @@ function imprimirBoleto(): void {
                             {{ boleto.codigo_boleto }}
                         </p>
                         <p class="text-xs text-muted-foreground">
-                            <template v-if="estaVigente">
-                                Boleto emitido y válido para abordar.
-                            </template>
-                            <template
-                                v-else-if="boleto.estado_boleto === 'Pendiente'"
-                            >
-                                Requiere confirmar el pago de la reserva.
-                            </template>
-                            <template
-                                v-else-if="boleto.estado_boleto === 'Usado'"
-                            >
-                                Este boleto ya fue utilizado para abordar.
-                            </template>
-                            <template v-else>
-                                Boleto anulado; no válido para viajar.
-                            </template>
+                            {{ boleto.vigencia?.mensaje }}
                         </p>
                     </div>
                 </div>
@@ -539,7 +543,11 @@ function imprimirBoleto(): void {
                                 Tipo de pasajero
                             </dt>
                             <dd class="mt-0.5 font-medium text-foreground">
-                                {{ boleto.pasajero.tipo_pasajero }}
+                                {{
+                                    etiquetaCategoria(
+                                        boleto.pasajero.tipo_pasajero,
+                                    )
+                                }}
                             </dd>
                         </div>
 
@@ -609,9 +617,11 @@ function imprimirBoleto(): void {
                             </dt>
                             <dd class="mt-0.5 font-medium text-foreground">
                                 {{
-                                    boleto.tarifa?.tipo_pasajero ??
-                                    boleto.pasajero?.tipo_pasajero ??
-                                    'Estándar'
+                                    etiquetaCategoria(
+                                        boleto.tarifa?.tipo_pasajero ??
+                                            boleto.pasajero?.tipo_pasajero ??
+                                            'Estándar',
+                                    )
                                 }}
                             </dd>
                         </div>

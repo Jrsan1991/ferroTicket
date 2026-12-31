@@ -2,8 +2,10 @@
 
 namespace App\Models;
 
+use App\Actions\Boletos\FirmaBoleto;
 use Database\Factories\BoletoFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -13,6 +15,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use LogicException;
 
 /**
  * @property int $id_boleto
@@ -20,6 +23,8 @@ use Illuminate\Support\Str;
  * @property int $id_pasajero
  * @property int $id_tarifa
  * @property string $codigo_boleto
+ * @property string $uuid
+ * @property string|null $firma
  * @property string $precio
  * @property string $porcentaje_descuento
  * @property string $estado_boleto
@@ -38,6 +43,7 @@ use Illuminate\Support\Str;
     'estado_boleto',
     'fecha_emision',
 ])]
+#[Hidden(['firma'])]
 class Boleto extends Model
 {
     /** @use HasFactory<BoletoFactory> */
@@ -49,6 +55,48 @@ class Boleto extends Model
      * @var array<int, string>
      */
     public const ESTADOS_OCUPAN_ASIENTO = ['Pendiente', 'Emitido'];
+
+    /**
+     * Cambios de estado permitidos. "Usado" es el boleto ya utilizado, "Anulado" el
+     * cancelado y "Reprogramado" el sustituido por otro; los tres son definitivos.
+     *
+     * @var array<string, list<string>>
+     */
+    public const TRANSICIONES = [
+        'Pendiente' => ['Emitido', 'Anulado'],
+        'Emitido' => ['Usado', 'Anulado', 'Reprogramado'],
+        'Usado' => [],
+        'Anulado' => [],
+        'Reprogramado' => [],
+    ];
+
+    /**
+     * Todo boleto nace con un identificador irrepetible y se firma al emitirse.
+     */
+    protected static function booted(): void
+    {
+        static::creating(function (Boleto $boleto): void {
+            $boleto->uuid ??= (string) Str::uuid();
+        });
+
+        static::created(function (Boleto $boleto): void {
+            if ($boleto->estado_boleto === 'Emitido') {
+                $boleto->firmar();
+            }
+        });
+
+        static::updating(function (Boleto $boleto): void {
+            if (! $boleto->isDirty('estado_boleto')) {
+                return;
+            }
+
+            $anterior = (string) $boleto->getOriginal('estado_boleto');
+
+            if (! in_array($boleto->estado_boleto, self::TRANSICIONES[$anterior] ?? [], true)) {
+                throw new LogicException("Un boleto no puede pasar de {$anterior} a {$boleto->estado_boleto}.");
+            }
+        });
+    }
 
     /**
      * Obtiene la reserva a la que pertenece el boleto.
@@ -106,6 +154,43 @@ class Boleto extends Model
     public static function generarCodigo(): string
     {
         return 'BOL-'.Str::upper((string) Str::ulid());
+    }
+
+    /**
+     * Firma el contenido de su código QR.
+     */
+    public function firmar(): void
+    {
+        // Sin cargar la relación, para no dejar en el modelo una reserva que luego envejezca.
+        $idViaje = $this->relationLoaded('reserva') ? $this->reserva->id_viaje : (int) $this->reserva()->value('id_viaje');
+
+        $this->forceFill([
+            'firma' => FirmaBoleto::firmar($this->uuid, $idViaje, $this->id_pasajero),
+        ])->saveQuietly();
+    }
+
+    /**
+     * Si el boleto sirve ahora mismo y, cuando no, por qué.
+     *
+     * @return array{estado: string, vigente: bool, mensaje: string}
+     */
+    public function vigencia(): array
+    {
+        $viaje = $this->reserva->viaje;
+        $zona = config('ferrocarril.zona_horaria');
+
+        [$estado, $mensaje] = match (true) {
+            $this->estado_boleto === 'Pendiente' => ['PendienteDePago', 'Falta el pago: todavía no sirve para abordar.'],
+            $this->estado_boleto === 'Usado' => ['Usado', 'Ya se usó para abordar.'],
+            $this->estado_boleto === 'Anulado' => ['Anulado', 'Fue anulado.'],
+            $this->estado_boleto === 'Reprogramado' => ['Reprogramado', 'Fue reemplazado por otro boleto.'],
+            $viaje->estado_viaje === 'Cancelado' => ['ViajeCancelado', 'El viaje fue cancelado.'],
+            $viaje->estado_viaje === 'Suspendido' => ['ViajeSuspendido', 'El viaje está suspendido.'],
+            $viaje->fecha_hora_salida->setTimezone($zona)->toDateString() < now($zona)->toDateString() => ['Vencido', 'La fecha del viaje ya pasó.'],
+            default => ['Vigente', 'Válido para abordar el día del viaje.'],
+        };
+
+        return ['estado' => $estado, 'vigente' => $estado === 'Vigente', 'mensaje' => $mensaje];
     }
 
     /**

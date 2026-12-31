@@ -2,12 +2,15 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\Pagos\Pasarela;
 use App\Actions\Reservas\BloquearAsientos;
 use App\Actions\Reservas\CalcularImportes;
 use App\Actions\Reservas\CrearOrden;
 use App\Actions\Reservas\DatosDeCompra;
 use App\Actions\Reservas\LiberarVencidas;
+use App\Actions\Reservas\SolicitudUnica;
 use App\Models\BitacoraAuditoria;
+use App\Models\Reserva;
 use App\Models\ReservaTemporal;
 use App\Models\Tarifa;
 use App\Models\Viaje;
@@ -31,8 +34,12 @@ class CompraController extends Controller
     /**
      * Muestra el asistente de compra de un viaje.
      */
-    public function show(Request $request, Viaje $viaje, LiberarVencidas $liberarVencidas): InertiaResponse|RedirectResponse
-    {
+    public function show(
+        Request $request,
+        Viaje $viaje,
+        LiberarVencidas $liberarVencidas,
+        Pasarela $pasarela,
+    ): InertiaResponse|RedirectResponse {
         $liberarVencidas($viaje->id_viaje);
         $viaje->load('ruta');
 
@@ -59,6 +66,7 @@ class CompraController extends Controller
             'maxPasajeros' => $this->maximoPasajeros($request),
             'minutosBloqueo' => (int) config('ferrocarril.minutos_bloqueo'),
             'categoriasConRespaldo' => config('ferrocarril.categorias_con_respaldo'),
+            'pagoEnLinea' => $pasarela->disponible(),
             'comprador' => $usuario === null ? null : [
                 'nombre' => $usuario->name,
                 'correo' => $usuario->email,
@@ -128,12 +136,38 @@ class CompraController extends Controller
 
     /**
      * Crea la orden con los asientos retenidos, uno por pasajero.
+     *
+     * Enviar dos veces el mismo formulario devuelve la misma orden.
      */
     public function store(
         Request $request,
         Viaje $viaje,
         DatosDeCompra $datosDeCompra,
         CrearOrden $crearOrden,
+        Pasarela $pasarela,
+    ): JsonResponse|RedirectResponse {
+        $huella = SolicitudUnica::huella(
+            $request->input('clave_idempotencia'),
+            "compra|{$this->token($request)}|{$viaje->id_viaje}",
+            (array) $request->input('pasajeros.*.identificacion'),
+        );
+
+        return SolicitudUnica::enTurno($huella, function () use ($request, $viaje, $datosDeCompra, $crearOrden, $pasarela, $huella) {
+            $previa = SolicitudUnica::previa($huella);
+
+            return $previa !== null
+                ? $this->respuesta($request, $previa)
+                : $this->crear($request, $viaje, $datosDeCompra, $crearOrden, $pasarela, $huella);
+        });
+    }
+
+    protected function crear(
+        Request $request,
+        Viaje $viaje,
+        DatosDeCompra $datosDeCompra,
+        CrearOrden $crearOrden,
+        Pasarela $pasarela,
+        ?string $huella,
     ): JsonResponse|RedirectResponse {
         $usuario = $request->user();
         $pideConsentimiento = $usuario === null || ! $usuario->haAceptadoPolitica();
@@ -165,6 +199,7 @@ class CompraController extends Controller
         $reserva = $crearOrden($viaje, $datos['pasajeros'], [
             'id_usuario' => $usuario?->id_usuario,
             'canal' => $usuario?->esAgencia() ? 'Agencia' : 'Web',
+            'clave_idempotencia' => $huella,
             'nombre_contacto' => $datos['contacto']['nombre'],
             'correo_contacto' => $datos['contacto']['correo'],
             'telefono_contacto' => $datos['contacto']['telefono'] ?? null,
@@ -180,19 +215,33 @@ class CompraController extends Controller
         $limite = CarbonImmutable::parse($reserva->fecha_expiracion)
             ->setTimezone(config('ferrocarril.zona_horaria'))
             ->format('H:i');
-        $mensaje = "Tu orden {$reserva->codigo_reserva} quedó registrada. Paga en la taquilla antes de las {$limite} o los asientos volverán a la venta.";
+        $donde = $pasarela->disponible() ? 'en línea o en la taquilla' : 'en la taquilla';
+        $mensaje = "Tu orden {$reserva->codigo_reserva} quedó registrada. Paga {$donde} antes de las {$limite} o los asientos volverán a la venta.";
 
         if ($usuario === null) {
             $reserva->notificarTitular('Orden registrada', $mensaje, ["Total a pagar: \${$reserva->monto_total}"]);
         }
 
+        return $this->respuesta($request, $reserva, $mensaje);
+    }
+
+    /**
+     * Lleva al comprador a su orden, recién creada o creada por un envío anterior.
+     */
+    protected function respuesta(Request $request, Reserva $reserva, ?string $mensaje = null): JsonResponse|RedirectResponse
+    {
         if ($request->expectsJson()) {
-            return response()->json($reserva->load(['viaje.ruta', 'pasajeros', 'boletos']), 201);
+            return response()->json(
+                $reserva->load(['viaje.ruta', 'pasajeros', 'boletos']),
+                $reserva->wasRecentlyCreated ? 201 : 200,
+            );
         }
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => $mensaje]);
+        if ($mensaje !== null) {
+            Inertia::flash('toast', ['type' => 'success', 'message' => $mensaje]);
+        }
 
-        return $usuario === null
+        return $reserva->id_usuario === null
             ? redirect()->to($reserva->urlInvitado())
             : to_route('reservas.show', $reserva);
     }

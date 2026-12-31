@@ -61,7 +61,7 @@ class Rol extends Model
         'rutas.crear', 'rutas.editar', 'rutas.eliminar',
         'reservas.ver', 'reservas.editar',
         'boletos.ver', 'boletos.anular',
-        'pagos.ver', 'pagos.registrar', 'pagos.editar',
+        'pagos.ver', 'pagos.registrar', 'pagos.editar', 'pagos.reembolsar',
         'validaciones.ver', 'validaciones.registrar',
         'viajes.crear', 'viajes.editar', 'viajes.eliminar',
         'tarifas.crear', 'tarifas.editar', 'tarifas.eliminar',

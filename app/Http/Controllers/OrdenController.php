@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\Pagos\EstadoDeCompra;
 use App\Actions\Reservas\ActualizarPasajeros;
 use App\Actions\Reservas\DatosDeCompra;
 use App\Actions\Reservas\LiberarVencidas;
@@ -23,8 +24,12 @@ class OrdenController extends Controller
     /**
      * Muestra el resumen de la orden.
      */
-    public function show(Request $request, Reserva $reserva, LiberarVencidas $liberarVencidas): JsonResponse|InertiaResponse
-    {
+    public function show(
+        Request $request,
+        Reserva $reserva,
+        LiberarVencidas $liberarVencidas,
+        EstadoDeCompra $estadoDeCompra,
+    ): JsonResponse|InertiaResponse {
         abort_unless($reserva->id_usuario === null, 404);
 
         $liberarVencidas($reserva->id_viaje);
@@ -71,6 +76,7 @@ class OrdenController extends Controller
                 ])->all(),
             ],
             'puedeCorregir' => $admiteCambios,
+            'compra' => $estadoDeCompra($reserva, invitado: true),
             'enlaces' => [
                 'actualizar' => $reserva->urlInvitado('ordenes.update'),
                 'cancelar' => $reserva->urlInvitado('ordenes.destroy'),
@@ -114,7 +120,9 @@ class OrdenController extends Controller
         abort_unless($reserva->id_usuario === null, 404);
 
         if (! $reserva->admiteCambios()) {
-            $mensaje = 'Esta orden ya no se puede cancelar en línea. Acércate a la taquilla.';
+            $mensaje = $reserva->estaPendiente() && $reserva->tieneCobroEnCurso()
+                ? 'Hay un pago en curso. Termínalo o cancélalo en la página de pago.'
+                : 'Esta orden ya no se puede cancelar en línea. Acércate a la taquilla.';
 
             if ($request->expectsJson()) {
                 return response()->json(['mensaje' => $mensaje], 409);

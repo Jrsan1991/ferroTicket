@@ -2,6 +2,7 @@
 import { Head, Link, router, useForm, usePoll } from '@inertiajs/vue3';
 import { computed, nextTick, ref, watch } from 'vue';
 import { show as mostrarBoleto } from '@/actions/App/Http/Controllers/BoletoController';
+import { pdf as boletoPdf } from '@/actions/App/Http/Controllers/BoletoDigitalController';
 import { show as mostrarReserva } from '@/actions/App/Http/Controllers/ReservaController';
 import { store } from '@/actions/App/Http/Controllers/VentaController';
 import FormularioPasajeros from '@/components/compra/FormularioPasajeros.vue';
@@ -25,11 +26,16 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
-import { nuevoPasajero } from '@/lib/compra';
+import { nuevaClave, nuevoPasajero } from '@/lib/compra';
 import { formatearMoneda } from '@/lib/vigencia';
 import { taquilla } from '@/routes';
 import { index as ventasIndex } from '@/routes/ventas';
-import type { PasajeroFormulario, TarifaCategoria, VagonMapa } from '@/types';
+import type {
+    DatosFiscales,
+    PasajeroFormulario,
+    TarifaCategoria,
+    VagonMapa,
+} from '@/types';
 
 type ViajeTaquilla = {
     id_viaje: number;
@@ -63,6 +69,7 @@ type Props = {
     metodosPago: string[];
     caja: string;
     maxPasajeros: number;
+    limiteConsumidorFinal: number;
 };
 
 const props = defineProps<Props>();
@@ -87,6 +94,12 @@ const form = useForm<{
     referencia_transaccion: string;
     caja: string;
     contacto: { nombre: string; correo: string };
+    clave_idempotencia: string;
+    fiscal: Omit<DatosFiscales, 'tipo_identificacion'> & {
+        tipo_identificacion:
+            | DatosFiscales['tipo_identificacion']
+            | 'Automatica';
+    };
 }>({
     id_viaje: props.viajeSeleccionado,
     pasajeros: [nuevoPasajero(categoriaInicial())],
@@ -95,7 +108,26 @@ const form = useForm<{
     referencia_transaccion: '',
     caja: props.caja,
     contacto: { nombre: '', correo: '' },
+    clave_idempotencia: nuevaClave(),
+    fiscal: datosDeFacturaVacios(),
 });
+
+// Sin datos, la factura sale a consumidor final o al primer pasajero.
+function datosDeFacturaVacios() {
+    return {
+        tipo_identificacion: 'Automatica' as const,
+        identificacion: '',
+        razon_social: '',
+        direccion: '',
+    };
+}
+
+const conDatosDeFactura = computed(
+    () =>
+        !['Automatica', 'ConsumidorFinal'].includes(
+            form.fiscal.tipo_identificacion,
+        ),
+);
 
 const errores = computed(() => form.errors as Record<string, string>);
 const recibido = ref('');
@@ -214,6 +246,16 @@ const totalEnCentavos = computed(() => {
 
 const total = computed(() => (totalEnCentavos.value / 100).toFixed(2));
 
+const admiteConsumidorFinal = computed(
+    () => totalEnCentavos.value <= props.limiteConsumidorFinal * 100,
+);
+
+watch(admiteConsumidorFinal, (admite) => {
+    if (!admite && form.fiscal.tipo_identificacion === 'ConsumidorFinal') {
+        form.fiscal.tipo_identificacion = 'Automatica';
+    }
+});
+
 const cambio = computed(() => {
     const entregado = Math.round(Number(recibido.value) * 100);
 
@@ -223,13 +265,14 @@ const cambio = computed(() => {
 });
 
 function vender(): void {
-    form.transform((datos) => ({
+    form.transform(({ fiscal, ...datos }) => ({
         ...datos,
         asientos: datos.asientos.length > 0 ? datos.asientos : null,
         referencia_transaccion:
             datos.metodo_pago === 'Efectivo'
                 ? null
                 : datos.referencia_transaccion,
+        ...(fiscal.tipo_identificacion === 'Automatica' ? {} : { fiscal }),
     })).post(store.url(), {
         preserveScroll: true,
         preserveState: true,
@@ -242,6 +285,8 @@ function vender(): void {
                 form.asientos = [];
                 form.referencia_transaccion = '';
                 form.contacto = { nombre: '', correo: '' };
+                form.fiscal = datosDeFacturaVacios();
+                form.clave_idempotencia = nuevaClave();
                 recibido.value = '';
 
                 // El botón de cobro queda abajo: se lleva a quien vende al comprobante.
@@ -303,7 +348,14 @@ function fechaCorta(fecha: string): string {
                             {{ boleto.codigo_boleto }}
                         </Link>
                         · Vagón {{ boleto.vagon }}, asiento
-                        {{ boleto.asiento }}
+                        {{ boleto.asiento }} ·
+                        <a
+                            :href="boletoPdf.url(boleto.id_boleto)"
+                            download
+                            class="underline underline-offset-4"
+                        >
+                            PDF para imprimir
+                        </a>
                     </li>
                 </ul>
                 <Button variant="outline" size="sm" as-child>
@@ -501,6 +553,75 @@ function fechaCorta(fecha: string): string {
                         />
                         <InputError :message="errores.caja" />
                     </div>
+
+                    <div class="grid gap-2">
+                        <Label for="factura-tipo">Factura</Label>
+                        <Select v-model="form.fiscal.tipo_identificacion">
+                            <SelectTrigger
+                                id="factura-tipo"
+                                class="w-full"
+                                data-test="factura-tipo"
+                            >
+                                <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value="Automatica">
+                                    Sin datos del comprador
+                                </SelectItem>
+                                <SelectItem
+                                    v-if="admiteConsumidorFinal"
+                                    value="ConsumidorFinal"
+                                >
+                                    Consumidor final
+                                </SelectItem>
+                                <SelectItem value="Cedula">Cédula</SelectItem>
+                                <SelectItem value="Ruc">RUC</SelectItem>
+                                <SelectItem value="Pasaporte">
+                                    Pasaporte
+                                </SelectItem>
+                            </SelectContent>
+                        </Select>
+                        <InputError
+                            :message="errores['fiscal.tipo_identificacion']"
+                        />
+                    </div>
+
+                    <template v-if="conDatosDeFactura">
+                        <div class="grid gap-2">
+                            <Label for="factura-identificacion">Número *</Label>
+                            <Input
+                                id="factura-identificacion"
+                                v-model="form.fiscal.identificacion"
+                                required
+                                maxlength="20"
+                            />
+                            <InputError
+                                :message="errores['fiscal.identificacion']"
+                            />
+                        </div>
+                        <div class="grid gap-2">
+                            <Label for="factura-razon">
+                                Nombre o razón social *
+                            </Label>
+                            <Input
+                                id="factura-razon"
+                                v-model="form.fiscal.razon_social"
+                                required
+                                maxlength="300"
+                            />
+                            <InputError
+                                :message="errores['fiscal.razon_social']"
+                            />
+                        </div>
+                        <div class="grid gap-2">
+                            <Label for="factura-direccion">Dirección</Label>
+                            <Input
+                                id="factura-direccion"
+                                v-model="form.fiscal.direccion"
+                                maxlength="300"
+                            />
+                        </div>
+                    </template>
 
                     <div class="grid gap-2">
                         <Label for="correo-comprador">

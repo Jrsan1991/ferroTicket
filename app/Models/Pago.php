@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
@@ -62,6 +63,16 @@ class Pago extends Model
     public function usuario(): BelongsTo
     {
         return $this->belongsTo(Usuario::class, 'id_usuario', 'id_usuario');
+    }
+
+    /**
+     * Obtiene el cobro en línea que lo originó, si se pagó por la pasarela.
+     *
+     * @return HasOne<TransaccionPago, $this>
+     */
+    public function transaccion(): HasOne
+    {
+        return $this->hasOne(TransaccionPago::class, 'id_pago', 'id_pago');
     }
 
     /**

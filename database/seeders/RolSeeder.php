@@ -83,7 +83,7 @@ class RolSeeder extends Seeder
                 'permisos' => [
                     'tarifas.crear', 'tarifas.editar', 'tarifas.eliminar',
                     'reservas.ver', 'boletos.ver',
-                    'pagos.ver', 'pagos.registrar', 'pagos.editar',
+                    'pagos.ver', 'pagos.registrar', 'pagos.editar', 'pagos.reembolsar',
                 ],
             ],
             'Agencia' => [
