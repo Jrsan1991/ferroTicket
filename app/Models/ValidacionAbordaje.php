@@ -18,6 +18,9 @@ use Illuminate\Support\Carbon;
  * @property string $resultado
  * @property string|null $observacion
  * @property Carbon $fecha_hora_validacion
+ * @property string|null $id_local
+ * @property string $origen
+ * @property string|null $id_dispositivo
  */
 #[Table('validaciones_abordaje', key: 'id_validacion')]
 #[Fillable([
@@ -27,6 +30,9 @@ use Illuminate\Support\Carbon;
     'resultado',
     'observacion',
     'fecha_hora_validacion',
+    'id_local',
+    'origen',
+    'id_dispositivo',
 ])]
 class ValidacionAbordaje extends Model
 {

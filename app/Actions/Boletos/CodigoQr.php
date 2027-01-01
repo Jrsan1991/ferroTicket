@@ -37,6 +37,37 @@ class CodigoQr
     }
 
     /**
+     * Imagen PNG en blanco y negro para los correos, donde no se admite SVG. No necesita GD.
+     */
+    public static function png(string $contenido, int $escala = 5): string
+    {
+        $matriz = self::matriz($contenido);
+        $lado = (count($matriz) + 2 * self::MARGEN) * $escala;
+        $margen = str_repeat("\xFF", self::MARGEN * $escala);
+        // Cada línea de la imagen empieza con un byte de filtro a cero.
+        $vacia = str_repeat("\x00".str_repeat("\xFF", $lado), self::MARGEN * $escala);
+        $pixeles = $vacia;
+
+        foreach ($matriz as $fila) {
+            $linea = "\x00".$margen;
+
+            foreach ($fila as $oscuro) {
+                $linea .= str_repeat($oscuro ? "\x00" : "\xFF", $escala);
+            }
+
+            $pixeles .= str_repeat($linea.$margen, $escala);
+        }
+
+        $bloque = fn (string $tipo, string $datos): string => pack('N', strlen($datos)).$tipo.$datos.pack('N', crc32($tipo.$datos));
+
+        return "\x89PNG\r\n\x1a\n"
+            // Ancho, alto, 8 bits por píxel en escala de grises.
+            .$bloque('IHDR', pack('NNC5', $lado, $lado, 8, 0, 0, 0, 0))
+            .$bloque('IDAT', (string) gzcompress($pixeles.$vacia))
+            .$bloque('IEND', '');
+    }
+
+    /**
      * Imagen SVG autocontenida, sin referencias externas.
      */
     public static function svg(string $contenido): string

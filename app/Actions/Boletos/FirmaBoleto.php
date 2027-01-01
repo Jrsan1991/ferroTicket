@@ -30,7 +30,7 @@ class FirmaBoleto
             return null;
         }
 
-        return implode('.', [self::PREFIJO, $boleto->uuid, $boleto->reserva->id_viaje, $boleto->firma]);
+        return implode('.', [self::PREFIJO, $boleto->uuid, $boleto->id_viaje, $boleto->firma]);
     }
 
     public static function esContenidoQr(string $texto): bool
@@ -52,7 +52,7 @@ class FirmaBoleto
         [, $uuid, $idViaje, $firma] = $partes;
         $boleto = Boleto::with('reserva')->where('uuid', $uuid)->first();
 
-        if ($boleto === null || (string) $boleto->reserva->id_viaje !== $idViaje) {
+        if ($boleto === null || (string) $boleto->id_viaje !== $idViaje) {
             return null;
         }
 

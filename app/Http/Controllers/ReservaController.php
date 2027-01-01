@@ -202,7 +202,7 @@ class ReservaController extends Controller
         $conflicto = match (true) {
             $reserva->estado_reserva === 'Cancelada' => 'La reserva ya está cancelada',
             $reserva->tieneCobroEnCurso() => 'Hay un pago en línea en curso para esta reserva',
-            $reserva->viaje->fecha_hora_salida->isPast() => 'No se puede cancelar la reserva de un viaje que ya partió',
+            $reserva->primeraSalidaPorUsar()->isPast() => 'No se puede cancelar la reserva de un viaje que ya partió',
             default => null,
         };
 

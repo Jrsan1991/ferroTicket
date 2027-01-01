@@ -1,9 +1,12 @@
 <?php
 
+use App\Http\Controllers\AbordajeController;
 use App\Http\Controllers\AtractivoTuristicoController;
+use App\Http\Controllers\AvisoController;
 use App\Http\Controllers\BitacoraAuditoriaController;
 use App\Http\Controllers\BoletoController;
 use App\Http\Controllers\BoletoDigitalController;
+use App\Http\Controllers\CambioBoletoController;
 use App\Http\Controllers\CapacidadViajeController;
 use App\Http\Controllers\CatalogoTuristicoController;
 use App\Http\Controllers\CobroController;
@@ -15,6 +18,7 @@ use App\Http\Controllers\EstacionController;
 use App\Http\Controllers\FacturaController;
 use App\Http\Controllers\FrecuenciaController;
 use App\Http\Controllers\IncidenciaOperativaController;
+use App\Http\Controllers\ManifiestoController;
 use App\Http\Controllers\MatrizPermisoController;
 use App\Http\Controllers\NotificacionController;
 use App\Http\Controllers\OrdenController;
@@ -24,6 +28,7 @@ use App\Http\Controllers\PasarelaSimuladaController;
 use App\Http\Controllers\PortalController;
 use App\Http\Controllers\ReembolsoController;
 use App\Http\Controllers\ReglaDescuentoController;
+use App\Http\Controllers\ReporteController;
 use App\Http\Controllers\ReservaController;
 use App\Http\Controllers\RolController;
 use App\Http\Controllers\RutaFerroviariaController;
@@ -153,6 +158,23 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ->only(['index', 'show', 'update']);
     Route::get('boletos/{boleto}/digital', [BoletoDigitalController::class, 'show'])->name('boletos.digital');
     Route::get('boletos/{boleto}/pdf', [BoletoDigitalController::class, 'pdf'])->name('boletos.pdf');
+    Route::post('boletos/{boleto}/reprogramacion', [CambioBoletoController::class, 'store'])->name('boletos.reprogramacion.store');
+
+    Route::prefix('abordaje')->name('abordaje.')->controller(AbordajeController::class)->group(function () {
+        Route::get('/', 'escaner')->name('escaner');
+        Route::get('padron/{viaje}', 'padron')->name('padron');
+        Route::post('sincronizar', 'sincronizar')->middleware('throttle:60,1,abordaje-sincronizar')->name('sincronizar');
+    });
+
+    Route::get('viajes/{viaje}/manifiesto', ManifiestoController::class)->name('viajes.manifiesto');
+    Route::post('incidencias/{incidencia}/reembolsos', [IncidenciaOperativaController::class, 'reembolsar'])
+        ->middleware('throttle:30,1,incidencias-reembolsos')
+        ->name('incidencias.reembolsos');
+
+    Route::get('avisos', [AvisoController::class, 'index'])->name('avisos.index');
+    Route::post('avisos/{envio}/reenviar', [AvisoController::class, 'reenviar'])
+        ->middleware('throttle:30,1,avisos-reenviar')
+        ->name('avisos.reenviar');
 
     Route::apiResource('pagos', PagoController::class)
         ->except(['destroy'])
@@ -171,6 +193,12 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::apiResource('bitacora', BitacoraAuditoriaController::class)
         ->only(['index', 'show'])
         ->parameters(['bitacora' => 'registro']);
+
+    Route::get('reportes', [ReporteController::class, 'index'])->name('reportes.index');
+    Route::get('reportes/exportar/{formato}', [ReporteController::class, 'exportar'])
+        ->whereIn('formato', ['pdf', 'xlsx', 'json'])
+        ->middleware('throttle:30,1,reportes-exportar')
+        ->name('reportes.exportar');
 });
 
 require __DIR__.'/settings.php';

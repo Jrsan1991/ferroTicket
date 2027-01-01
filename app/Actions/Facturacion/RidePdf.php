@@ -15,7 +15,7 @@ class RidePdf
 
     public function __invoke(FacturaElectronica $factura): string
     {
-        $factura->loadMissing(['reserva.boletos.tarifa', 'reserva.boletos.pasajero', 'reserva.viaje.ruta']);
+        $factura->loadMissing('reserva');
         $emisor = config('facturacion.emisor');
         $zona = config('ferrocarril.zona_horaria');
         $pdf = new DocumentoPdf;
@@ -51,7 +51,8 @@ class RidePdf
         $y = 262;
         $y = $this->encabezado($pdf, $y);
 
-        foreach ($this->xmlFactura->lineas($factura->reserva) as $linea) {
+        // Las líneas salen del XML firmado: anular o reprogramar después no cambia lo facturado.
+        foreach ($this->xmlFactura->lineasDelComprobante($factura->xml) as $linea) {
             if ($y > 720) {
                 $pdf->nuevaPagina();
                 $y = $this->encabezado($pdf, 55);

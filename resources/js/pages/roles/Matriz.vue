@@ -42,6 +42,7 @@ const NOMBRES_MODULOS: Record<string, string> = {
     incidencias: 'Incidencias',
     notificaciones: 'Notificaciones',
     pagos: 'Pagos',
+    reportes: 'Reportes',
     reservas: 'Reservas',
     roles: 'Roles',
     rutas: 'Rutas ferroviarias',

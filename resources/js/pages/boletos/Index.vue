@@ -42,6 +42,8 @@ import {
     DialogTitle,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import InputError from '@/components/InputError.vue';
 import {
     Select,
     SelectContent,
@@ -242,7 +244,7 @@ function limpiarFiltros(): void {
         <Card>
             <CardHeader class="border-b pb-4">
                 <div
-                    class="flex flex-col justify-between gap-4 md:flex-row md:items-center"
+                    class="flex flex-col justify-between gap-4 xl:flex-row xl:items-center"
                 >
                     <div>
                         <CardTitle class="text-base"
@@ -384,19 +386,19 @@ function limpiarFiltros(): void {
                             </Badge>
                         </div>
 
-                        <div v-if="boleto.reserva?.viaje?.ruta">
+                        <div v-if="boleto.viaje?.ruta">
                             <p class="flex items-center gap-1.5 font-medium">
                                 <TrainFront
                                     class="size-3.5 shrink-0 text-muted-foreground"
                                 />
-                                {{ boleto.reserva.viaje.ruta.estacion_origen }}
+                                {{ boleto.viaje.ruta.estacion_origen }}
                                 →
-                                {{ boleto.reserva.viaje.ruta.estacion_destino }}
+                                {{ boleto.viaje.ruta.estacion_destino }}
                             </p>
                             <p class="text-xs text-muted-foreground">
                                 {{
                                     formatearFechaHora(
-                                        boleto.reserva.viaje.fecha_hora_salida,
+                                        boleto.viaje.fecha_hora_salida,
                                     )
                                 }}
                                 <template v-if="boleto.asiento">
@@ -492,7 +494,7 @@ function limpiarFiltros(): void {
                     :options="{ preserveScroll: true }"
                     class="space-y-6"
                     @success="cerrarDialogoAnulacion"
-                    v-slot="{ processing }"
+                    v-slot="{ errors, processing }"
                 >
                     <input type="hidden" name="estado_boleto" value="Anulado" />
 
@@ -516,6 +518,22 @@ function limpiarFiltros(): void {
                             quedará registrada en la bitácora de auditoría.
                         </DialogDescription>
                     </DialogHeader>
+
+                    <div class="grid gap-2">
+                        <Label for="motivo-anulacion"
+                            >Motivo de la anulación *</Label
+                        >
+                        <textarea
+                            id="motivo-anulacion"
+                            name="motivo"
+                            required
+                            minlength="5"
+                            maxlength="255"
+                            rows="3"
+                            class="w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                        />
+                        <InputError :message="errors.motivo" />
+                    </div>
 
                     <DialogFooter class="gap-2">
                         <DialogClose as-child>

@@ -78,13 +78,21 @@ class Pasajero extends Model
     }
 
     /**
-     * Obtiene el boleto del pasajero.
+     * La identificación con solo sus cuatro últimos caracteres, para listados de andén.
+     */
+    public function documentoOculto(): string
+    {
+        return '••••'.substr($this->identificacion, -4);
+    }
+
+    /**
+     * Obtiene el boleto del pasajero: el último, porque al reprogramarlo se emite otro.
      *
      * @return HasOne<Boleto, $this>
      */
     public function boleto(): HasOne
     {
-        return $this->hasOne(Boleto::class, 'id_pasajero', 'id_pasajero');
+        return $this->hasOne(Boleto::class, 'id_pasajero', 'id_pasajero')->latestOfMany('id_boleto');
     }
 
     /**

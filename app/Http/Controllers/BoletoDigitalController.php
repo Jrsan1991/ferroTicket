@@ -54,8 +54,8 @@ class BoletoDigitalController extends Controller
 
     protected function pantalla(Boleto $boleto, string $urlPdf, string $urlVolver): InertiaResponse
     {
-        $boleto->load(['pasajero', 'asiento.vagon', 'reserva.viaje.ruta']);
-        $viaje = $boleto->reserva->viaje;
+        $boleto->load(['pasajero', 'asiento.vagon', 'reserva', 'viaje.ruta']);
+        $viaje = $boleto->viaje;
         $contenido = $boleto->estaVigente() ? FirmaBoleto::contenidoQr($boleto) : null;
 
         return Inertia::render('boletos/Digital', [

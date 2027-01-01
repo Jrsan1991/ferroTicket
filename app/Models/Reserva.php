@@ -2,9 +2,11 @@
 
 namespace App\Models;
 
+use App\Actions\Avisos\DespacharAvisos;
 use App\Actions\Facturacion\AutorizarFactura;
 use App\Actions\Facturacion\EmitirFactura;
 use App\Notifications\AvisoOrden;
+use Carbon\CarbonInterface;
 use Database\Factories\ReservaFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
@@ -17,6 +19,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\URL;
@@ -317,13 +320,17 @@ class Reserva extends Model
             // El SRI se consulta después de responder: si falla, la factura queda en cola.
             DB::afterCommit(fn () => defer(fn () => app(AutorizarFactura::class)($factura)));
 
-            $codigos = $this->boletos()->where('estado_boleto', 'Emitido')->pluck('codigo_boleto')->implode(', ');
+            // Quien tiene cuenta lo ve además en la aplicación; los boletos van a todos por correo.
+            if ($this->usuario !== null) {
+                Notificacion::enviar(
+                    $this->usuario,
+                    'Reserva confirmada',
+                    "Tu reserva {$this->codigo_reserva} fue confirmada y tus boletos ya fueron emitidos.",
+                    'Reserva',
+                );
+            }
 
-            $this->notificarTitular(
-                'Reserva confirmada',
-                "Tu reserva {$this->codigo_reserva} fue confirmada y tus boletos ya fueron emitidos.",
-                ["Boletos: {$codigos}"],
-            );
+            app(DespacharAvisos::class)->boletos($this);
         });
     }
 
@@ -336,14 +343,27 @@ class Reserva extends Model
     public function cancelar(?string $motivo = null): void
     {
         DB::transaction(function () use ($motivo): void {
-            $anulados = $this->boletos()
-                ->whereIn('estado_boleto', Boleto::ESTADOS_OCUPAN_ASIENTO)
-                ->pluck('id_boleto')
-                ->all();
+            $anulados = $this->boletos()->whereIn('estado_boleto', Boleto::ESTADOS_OCUPAN_ASIENTO)->get();
 
-            if ($anulados !== []) {
-                $this->boletos()->whereKey($anulados)->update(['estado_boleto' => 'Anulado']);
-                Viaje::whereKey($this->id_viaje)->lockForUpdate()->firstOrFail()->liberarAsientos($anulados);
+            if ($anulados->isNotEmpty()) {
+                // Solo los emitidos tenían un QR: su anulación queda en el historial.
+                $anulados->where('estado_boleto', 'Emitido')->each(fn (Boleto $boleto) => CambioBoleto::registrar(
+                    $boleto,
+                    CambioBoleto::ANULACION,
+                    match ($motivo) {
+                        'Vencida' => 'La orden venció sin pago',
+                        'PagoRechazado' => 'El pago fue rechazado',
+                        default => 'Cancelación de la orden',
+                    },
+                    Auth::id() === null ? null : (int) Auth::id(),
+                ));
+
+                $this->boletos()->whereKey($anulados->modelKeys())->update(['estado_boleto' => 'Anulado']);
+
+                // Cada asiento se libera en el viaje de su boleto, que al reprogramar ya no es el de la orden.
+                foreach ($anulados->groupBy('id_viaje') as $idViaje => $boletos) {
+                    Viaje::whereKey($idViaje)->lockForUpdate()->firstOrFail()->liberarAsientos($boletos->modelKeys());
+                }
             }
 
             $this->transacciones()->where('estado', TransaccionPago::INICIADA)->update([
@@ -369,9 +389,34 @@ class Reserva extends Model
     }
 
     /**
+     * La salida más próxima de sus boletos sin usar; sin ninguno, la del viaje de la orden.
+     */
+    public function primeraSalidaPorUsar(): CarbonInterface
+    {
+        $salida = Viaje::whereIn('id_viaje', $this->boletos()
+            ->whereIn('estado_boleto', Boleto::ESTADOS_OCUPAN_ASIENTO)->select('id_viaje'))
+            ->orderBy('fecha_hora_salida')
+            ->first()?->fecha_hora_salida;
+
+        return $salida ?? $this->viaje->fecha_hora_salida;
+    }
+
+    /**
+     * La salida más lejana entre el viaje de la orden y los de sus boletos.
+     */
+    public function ultimaSalida(): CarbonInterface
+    {
+        $salida = Viaje::whereIn('id_viaje', $this->boletos()->select('id_viaje'))
+            ->orderByDesc('fecha_hora_salida')
+            ->first()?->fecha_hora_salida;
+
+        return $salida?->greaterThan($this->viaje->fecha_hora_salida) ? $salida : $this->viaje->fecha_hora_salida;
+    }
+
+    /**
      * Enlace firmado con el que un invitado gestiona su orden sin tener cuenta.
      *
-     * Caduca el día siguiente al viaje, porque la página muestra datos personales.
+     * Caduca el día siguiente al último viaje, porque la página muestra datos personales.
      *
      * @param  array<string, string>  $parametros  Los que pida la ruta además de la orden.
      */
@@ -379,7 +424,7 @@ class Reserva extends Model
     {
         return URL::temporarySignedRoute(
             $nombreRuta,
-            $this->viaje->fecha_hora_salida->copy()->addDay(),
+            $this->ultimaSalida()->copy()->addDay(),
             ['reserva' => $this->codigo_reserva, ...$parametros],
         );
     }

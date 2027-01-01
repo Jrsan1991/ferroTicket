@@ -34,6 +34,7 @@ export type EstadoCompra = {
         pasajero: string;
         vagon: number | null;
         asiento: number | null;
+        nueva_salida: string | null;
         url_digital: string | null;
         url_pdf: string | null;
     }[];

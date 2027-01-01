@@ -2,6 +2,7 @@
 import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import {
     CalendarClock,
+    ClipboardList,
     Eye,
     Pause,
     Pencil,
@@ -55,6 +56,7 @@ import {
     SelectValue,
 } from '@/components/ui/select';
 import { clasesEstadoViaje } from '@/lib/viajes';
+import { manifiesto } from '@/routes/viajes';
 import type {
     EstadoViaje,
     Frecuencia,
@@ -70,6 +72,7 @@ type Props = {
     convoyes: string[];
     frecuencias: Frecuencia[];
     permisos: PermisosGestion;
+    puedeVerManifiesto: boolean;
 };
 
 const props = defineProps<Props>();
@@ -525,6 +528,24 @@ function confirmarEliminacion(): void {
                                             >
                                                 <Eye class="size-3.5" />
                                                 <span>Ver</span>
+                                            </Link>
+                                        </Button>
+                                        <Button
+                                            v-if="puedeVerManifiesto"
+                                            variant="outline"
+                                            size="sm"
+                                            as-child
+                                        >
+                                            <Link
+                                                :href="
+                                                    manifiesto(viaje.id_viaje)
+                                                "
+                                                :data-test="`manifiesto-viaje-${viaje.id_viaje}`"
+                                            >
+                                                <ClipboardList
+                                                    class="size-3.5"
+                                                />
+                                                <span>Manifiesto</span>
                                             </Link>
                                         </Button>
                                         <Button

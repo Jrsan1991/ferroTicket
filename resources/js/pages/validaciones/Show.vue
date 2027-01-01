@@ -100,19 +100,14 @@ function formatearFechaHora(fecha: string): string {
                     </span>
                 </div>
                 <div
-                    v-if="validacion.boleto?.reserva?.viaje?.ruta"
+                    v-if="validacion.boleto?.viaje?.ruta"
                     class="flex justify-between sm:col-span-2"
                 >
                     <span class="text-muted-foreground">Viaje</span>
                     <span>
-                        {{
-                            validacion.boleto.reserva.viaje.ruta.estacion_origen
-                        }}
+                        {{ validacion.boleto.viaje.ruta.estacion_origen }}
                         →
-                        {{
-                            validacion.boleto.reserva.viaje.ruta
-                                .estacion_destino
-                        }}
+                        {{ validacion.boleto.viaje.ruta.estacion_destino }}
                     </span>
                 </div>
                 <div v-if="validacion.observacion" class="sm:col-span-2">

@@ -19,8 +19,8 @@ class BoletoPdf
 
     public function __invoke(Boleto $boleto): string
     {
-        $boleto->loadMissing(['pasajero', 'asiento.vagon', 'reserva.viaje.ruta']);
-        $viaje = $boleto->reserva->viaje;
+        $boleto->loadMissing(['pasajero', 'asiento.vagon', 'reserva', 'viaje.ruta']);
+        $viaje = $boleto->viaje;
         $salida = $viaje->fecha_hora_salida->setTimezone(config('ferrocarril.zona_horaria'));
 
         $pdf = new DocumentoPdf;

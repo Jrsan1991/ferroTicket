@@ -4,9 +4,11 @@ import {
     ArrowLeft,
     Ban,
     Calendar,
+    CalendarClock,
     CheckCircle2,
     Clock,
     CreditCard,
+    History,
     MapPin,
     Printer,
     QrCode,
@@ -26,6 +28,8 @@ import {
     pdf as boletoPdf,
     show as boletoDigital,
 } from '@/actions/App/Http/Controllers/BoletoDigitalController';
+import { store as cambiarFecha } from '@/actions/App/Http/Controllers/CambioBoletoController';
+import InputError from '@/components/InputError.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -45,19 +49,51 @@ import {
     DialogTitle,
     DialogTrigger,
 } from '@/components/ui/dialog';
+import { Label } from '@/components/ui/label';
 import { Separator } from '@/components/ui/separator';
 import { clasesEstadoBoleto, tieneBoletoDigital } from '@/lib/boletos';
 import { etiquetaCategoria } from '@/lib/compra';
 import type { Boleto, BreadcrumbItem } from '@/types';
 
+type SalidaParaCambio = {
+    id_viaje: number;
+    fecha_hora_salida: string;
+    libres: number;
+    motivo: string | null;
+};
+
+type Cambio = {
+    id_cambio: number;
+    tipo: 'Reprogramacion' | 'Anulacion';
+    motivo: string;
+    fecha_cambio: string;
+    codigo_anterior: string;
+    codigo_nuevo: string | null;
+    id_boleto_anterior: number;
+    id_boleto_nuevo: number | null;
+    salida_anterior: string | null;
+    salida_nueva: string | null;
+    asiento_anterior: string | null;
+    asiento_nuevo: string | null;
+    operador: string | null;
+};
+
 type Props = {
     boleto: Boleto;
     puedeAnular: boolean;
+    puedeReprogramar: boolean;
+    salidas: SalidaParaCambio[];
+    cambios: Cambio[];
 };
 
 const props = defineProps<Props>();
 
 const dialogoAnularAbierto = ref(false);
+const dialogoCambioAbierto = ref(false);
+const salidaElegida = ref<number | null>(null);
+const hayDondeCambiar = computed(() =>
+    props.salidas.some((salida) => salida.motivo === null),
+);
 
 // Actualiza dinámicamente las migas de pan del layout con el código del boleto actual.
 watchEffect(() => {
@@ -75,7 +111,8 @@ watchEffect(() => {
     });
 });
 
-const viaje = computed(() => props.boleto.reserva?.viaje);
+// El viaje del boleto, que al reprogramar deja de ser el de la reserva.
+const viaje = computed(() => props.boleto.viaje ?? props.boleto.reserva?.viaje);
 const ruta = computed(() => viaje.value?.ruta);
 
 // Paradas entre el origen y el destino, en su orden de recorrido.
@@ -86,6 +123,8 @@ const paradasIntermedias = computed(() =>
         .join(', '),
 );
 const validaciones = computed(() => props.boleto.validaciones ?? []);
+const claseAreaTexto =
+    'w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50';
 
 // El estado solo no basta: un viaje cancelado o pasado también invalida el boleto.
 const estaVigente = computed(
@@ -170,6 +209,131 @@ function imprimirBoleto(): void {
                     <span>Imprimir boleto</span>
                 </Button>
 
+                <Dialog
+                    v-if="puedeReprogramar"
+                    v-model:open="dialogoCambioAbierto"
+                >
+                    <DialogTrigger as-child>
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            data-test="abrir-cambio-boleto"
+                        >
+                            <CalendarClock class="size-4" />
+                            <span>Cambiar fecha</span>
+                        </Button>
+                    </DialogTrigger>
+                    <DialogContent class="max-h-[90vh] overflow-y-auto">
+                        <Form
+                            v-bind="cambiarFecha.form(boleto.id_boleto)"
+                            class="space-y-5"
+                            @success="() => (dialogoCambioAbierto = false)"
+                            v-slot="{ errors, processing }"
+                        >
+                            <DialogHeader class="space-y-2">
+                                <DialogTitle>Cambiar de fecha</DialogTitle>
+                                <DialogDescription>
+                                    El boleto actual y su QR quedan sin validez
+                                    y se emite uno nuevo. Solo se admiten
+                                    salidas de la misma ruta.
+                                </DialogDescription>
+                            </DialogHeader>
+
+                            <fieldset class="space-y-2">
+                                <legend class="text-sm font-medium">
+                                    Nueva salida
+                                </legend>
+                                <p
+                                    v-if="salidas.length === 0"
+                                    class="rounded-md border border-dashed p-3 text-sm text-muted-foreground"
+                                >
+                                    No hay otras salidas programadas en esta
+                                    ruta.
+                                </p>
+                                <div
+                                    v-else
+                                    class="max-h-56 divide-y overflow-y-auto rounded-md border"
+                                >
+                                    <label
+                                        v-for="salida in salidas"
+                                        :key="salida.id_viaje"
+                                        class="flex items-start gap-3 px-3 py-2 text-sm"
+                                        :class="
+                                            salida.motivo
+                                                ? 'text-muted-foreground'
+                                                : 'cursor-pointer hover:bg-muted/40'
+                                        "
+                                    >
+                                        <input
+                                            v-model="salidaElegida"
+                                            type="radio"
+                                            name="id_viaje"
+                                            class="mt-1"
+                                            required
+                                            :value="salida.id_viaje"
+                                            :disabled="salida.motivo !== null"
+                                        />
+                                        <span>
+                                            <span class="block font-medium">
+                                                {{
+                                                    formatearFechaHora(
+                                                        salida.fecha_hora_salida,
+                                                    )
+                                                }}
+                                            </span>
+                                            <span class="block text-xs">
+                                                {{
+                                                    salida.motivo ??
+                                                    `${salida.libres} asientos libres`
+                                                }}
+                                            </span>
+                                        </span>
+                                    </label>
+                                </div>
+                                <InputError :message="errors.id_viaje" />
+                                <InputError :message="errors.boleto" />
+                                <InputError :message="errors.asientos" />
+                                <InputError :message="errors.pasajeros" />
+                            </fieldset>
+
+                            <div class="grid gap-2">
+                                <Label for="motivo-cambio"
+                                    >Motivo del cambio *</Label
+                                >
+                                <textarea
+                                    id="motivo-cambio"
+                                    name="motivo"
+                                    required
+                                    minlength="5"
+                                    maxlength="255"
+                                    rows="3"
+                                    :class="claseAreaTexto"
+                                />
+                                <InputError :message="errors.motivo" />
+                            </div>
+
+                            <DialogFooter class="gap-2">
+                                <DialogClose as-child>
+                                    <Button type="button" variant="secondary">
+                                        Cancelar
+                                    </Button>
+                                </DialogClose>
+                                <Button
+                                    type="submit"
+                                    :disabled="processing || !hayDondeCambiar"
+                                    data-test="confirmar-cambio-boleto"
+                                >
+                                    {{
+                                        processing
+                                            ? 'Cambiando...'
+                                            : 'Cambiar y emitir nuevo QR'
+                                    }}
+                                </Button>
+                            </DialogFooter>
+                        </Form>
+                    </DialogContent>
+                </Dialog>
+
                 <Dialog v-if="puedeAnular" v-model:open="dialogoAnularAbierto">
                     <DialogTrigger as-child>
                         <Button
@@ -187,7 +351,7 @@ function imprimirBoleto(): void {
                             :options="{ preserveScroll: true }"
                             class="space-y-6"
                             @success="() => (dialogoAnularAbierto = false)"
-                            v-slot="{ processing }"
+                            v-slot="{ errors, processing }"
                         >
                             <input
                                 type="hidden"
@@ -213,6 +377,22 @@ function imprimirBoleto(): void {
                                     acción no se puede deshacer.
                                 </DialogDescription>
                             </DialogHeader>
+
+                            <div class="grid gap-2">
+                                <Label for="motivo-anulacion"
+                                    >Motivo de la anulación *</Label
+                                >
+                                <textarea
+                                    id="motivo-anulacion"
+                                    name="motivo"
+                                    required
+                                    minlength="5"
+                                    maxlength="255"
+                                    rows="3"
+                                    :class="claseAreaTexto"
+                                />
+                                <InputError :message="errors.motivo" />
+                            </div>
 
                             <DialogFooter class="gap-2">
                                 <DialogClose as-child>
@@ -655,6 +835,77 @@ function imprimirBoleto(): void {
                 </CardContent>
             </Card>
         </div>
+
+        <!-- Reprogramaciones y anulaciones de este boleto -->
+        <Card v-if="cambios.length > 0" data-test="historial-cambios">
+            <CardHeader>
+                <div class="flex items-center gap-2">
+                    <History class="size-4 text-muted-foreground" />
+                    <CardTitle class="text-base"
+                        >Historial de cambios</CardTitle
+                    >
+                </div>
+                <CardDescription>
+                    Qué código QR dejó de valer, cuál lo reemplazó y por qué
+                </CardDescription>
+            </CardHeader>
+            <CardContent>
+                <ol class="divide-y">
+                    <li
+                        v-for="cambio in cambios"
+                        :key="cambio.id_cambio"
+                        class="space-y-1 py-3 text-sm first:pt-0 last:pb-0"
+                    >
+                        <p class="font-medium">
+                            {{
+                                cambio.tipo === 'Anulacion'
+                                    ? 'Anulación'
+                                    : 'Cambio de fecha'
+                            }}
+                            · {{ formatearFechaHora(cambio.fecha_cambio) }}
+                        </p>
+                        <p class="text-muted-foreground">
+                            Sin validez:
+                            <Link
+                                :href="show(cambio.id_boleto_anterior)"
+                                class="font-mono text-xs underline"
+                                >{{ cambio.codigo_anterior }}</Link
+                            >
+                            <template v-if="cambio.salida_anterior">
+                                ({{ formatearFechaHora(cambio.salida_anterior)
+                                }}<template v-if="cambio.asiento_anterior"
+                                    >, {{ cambio.asiento_anterior }}</template
+                                >)
+                            </template>
+                        </p>
+                        <p
+                            v-if="cambio.id_boleto_nuevo"
+                            class="text-muted-foreground"
+                        >
+                            Reemplazado por:
+                            <Link
+                                :href="show(cambio.id_boleto_nuevo)"
+                                class="font-mono text-xs underline"
+                                >{{ cambio.codigo_nuevo }}</Link
+                            >
+                            <template v-if="cambio.salida_nueva">
+                                ({{ formatearFechaHora(cambio.salida_nueva)
+                                }}<template v-if="cambio.asiento_nuevo"
+                                    >, {{ cambio.asiento_nuevo }}</template
+                                >)
+                            </template>
+                        </p>
+                        <p>Motivo: {{ cambio.motivo }}</p>
+                        <p
+                            v-if="cambio.operador"
+                            class="text-xs text-muted-foreground"
+                        >
+                            Registrado por {{ cambio.operador }}
+                        </p>
+                    </li>
+                </ol>
+            </CardContent>
+        </Card>
 
         <!-- Historial de validaciones de abordaje -->
         <Card>

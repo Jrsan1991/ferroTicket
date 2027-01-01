@@ -18,6 +18,10 @@ type Props = {
 
 const handleLogout = () => {
     router.flushAll();
+    // Borra lo que el escáner de abordaje haya guardado en este dispositivo.
+    void import('@/lib/abordaje/almacen').then((almacen) =>
+        almacen.limpiarAlCerrarSesion(),
+    );
 };
 
 defineProps<Props>();

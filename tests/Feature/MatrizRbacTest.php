@@ -60,6 +60,8 @@ function peticionQueExige(string $permiso): array
             ['estado' => 'Autorizado'],
         ],
         'ventas.registrar' => ['postJson', route('ventas.store')],
+        'reportes.ver' => ['getJson', route('reportes.index')],
+        'reportes.exportar' => ['getJson', route('reportes.exportar', 'json')],
         // No abre una ruta: amplía cuántos pasajeros admite una orden.
         'reservas.grupales' => ['postJson', route('reservas.store'), ['pasajeros' => array_fill(0, 11, [])]],
     };
@@ -108,10 +110,11 @@ test('each role can do exactly what the permission matrix grants', function (str
         'reservas.grupales',
     ]],
     'Control' => ['Control', ['boletos.ver', 'validaciones.ver', 'validaciones.registrar', 'incidencias.crear']],
-    'Gestor' => ['Gestor', ['reservas.ver', 'boletos.ver', 'pagos.ver']],
+    'Gestor' => ['Gestor', ['reservas.ver', 'boletos.ver', 'pagos.ver', 'reportes.ver', 'reportes.exportar']],
     'Financiero' => ['Financiero', [
         'tarifas.crear', 'tarifas.editar', 'tarifas.eliminar',
         'reservas.ver', 'boletos.ver', 'pagos.ver', 'pagos.registrar', 'pagos.editar', 'pagos.reembolsar',
+        'reportes.ver', 'reportes.exportar',
     ]],
     'Agencia' => ['Agencia', ['reservas.grupales']],
 ]);

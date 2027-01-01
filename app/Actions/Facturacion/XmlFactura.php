@@ -27,6 +27,30 @@ class XmlFactura
 
     protected const TIPOS_IDENTIFICACION = ['Ruc' => '04', 'Cedula' => '05', 'Pasaporte' => '06', 'ConsumidorFinal' => '07'];
 
+    /**
+     * Las líneas tal como quedaron en el comprobante emitido, en centavos.
+     *
+     * @return list<array{descripcion: string, base: int, neto: int}>
+     */
+    public function lineasDelComprobante(string $xml): array
+    {
+        $documento = new DOMDocument;
+        $documento->loadXML($xml);
+        $lineas = [];
+
+        foreach ($documento->getElementsByTagName('detalle') as $detalle) {
+            $valor = fn (string $campo): string => $detalle->getElementsByTagName($campo)->item(0)->textContent ?? '';
+
+            $lineas[] = [
+                'descripcion' => $valor('descripcion'),
+                'base' => Tarifa::aCentesimas($valor('precioUnitario')),
+                'neto' => Tarifa::aCentesimas($valor('precioTotalSinImpuesto')),
+            ];
+        }
+
+        return $lineas;
+    }
+
     public function __invoke(FacturaElectronica $factura, Reserva $reserva): string
     {
         $reserva->loadMissing(['boletos.tarifa', 'boletos.pasajero', 'viaje.ruta', 'pagos']);

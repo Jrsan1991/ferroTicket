@@ -2,14 +2,13 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\Abordaje\AbordarBoleto;
 use App\Actions\Boletos\FirmaBoleto;
-use App\Models\BitacoraAuditoria;
 use App\Models\Boleto;
 use App\Models\ValidacionAbordaje;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
@@ -44,7 +43,7 @@ class ValidacionAbordajeController extends Controller
     {
         Gate::authorize('view', $validacion);
 
-        $validacion->load(['boleto.pasajero', 'boleto.reserva.viaje.ruta', 'usuario']);
+        $validacion->load(['boleto.pasajero', 'boleto.reserva.viaje.ruta', 'boleto.viaje.ruta', 'usuario']);
 
         if ($request->expectsJson()) {
             return response()->json($validacion);
@@ -58,38 +57,41 @@ class ValidacionAbordajeController extends Controller
      *
      * Cada escaneo queda registrado; uno aprobado marca el boleto como usado para evitar que aborde dos veces.
      */
-    public function store(Request $request): JsonResponse|RedirectResponse
+    public function store(Request $request, AbordarBoleto $abordar): JsonResponse|RedirectResponse
     {
         Gate::authorize('create', ValidacionAbordaje::class);
 
         $data = $request->validate([
             'codigo_boleto' => ['required', 'string', 'max:200'],
             'estacion' => ['required', 'string', 'max:80'],
-            'observacion' => ['nullable', 'string'],
+            'observacion' => ['nullable', 'string', 'max:255'],
+            // La salida que se está embarcando: rechaza boletos de otro horario.
+            'id_viaje' => ['nullable', 'integer', 'exists:viajes,id_viaje'],
+            // Identifican la lectura del escáner, por si tiene que reenviarla.
+            'id_local' => ['nullable', 'string', 'max:64'],
+            'id_dispositivo' => ['nullable', 'string', 'max:64'],
         ]);
         $data['codigo_boleto'] = $this->codigoDelBoleto($request, $data['codigo_boleto']);
 
-        $validacion = DB::transaction(function () use ($data, $request): ValidacionAbordaje {
-            $boleto = Boleto::where('codigo_boleto', $data['codigo_boleto'])->lockForUpdate()->firstOrFail();
-            $motivoRechazo = $this->motivoRechazo($boleto);
-
-            if ($motivoRechazo === null) {
-                $boleto->marcarUsado();
-            }
-
-            return $boleto->validaciones()->create([
-                'id_usuario' => $request->user()->id_usuario,
-                'estacion' => $data['estacion'],
-                'resultado' => $motivoRechazo === null ? 'Aprobado' : 'Rechazado',
-                'observacion' => $motivoRechazo ?? $data['observacion'] ?? null,
-                'fecha_hora_validacion' => now(),
-            ]);
-        });
-
-        BitacoraAuditoria::registrar('Validar', $validacion, valoresNuevos: $validacion->toArray());
+        $validacion = $abordar(
+            Boleto::where('codigo_boleto', $data['codigo_boleto'])->firstOrFail(),
+            $request->user(),
+            $data['estacion'],
+            observacion: $data['observacion'] ?? null,
+            idViaje: isset($data['id_viaje']) ? (int) $data['id_viaje'] : null,
+            idDispositivo: $data['id_dispositivo'] ?? null,
+            idLocal: $data['id_local'] ?? null,
+        );
 
         if ($request->expectsJson()) {
-            return response()->json($validacion->load('boleto.pasajero'), 201);
+            $validacion->load('boleto.pasajero', 'boleto.asiento.vagon');
+            $validacion->setAttribute('veredicto', match (true) {
+                $validacion->resultado === 'Aprobado' => 'valido',
+                $validacion->boleto->estado_boleto === 'Usado' => 'usado',
+                default => 'invalido',
+            });
+
+            return response()->json($validacion, 201);
         }
 
         $aprobada = $validacion->resultado === 'Aprobado';
@@ -126,24 +128,5 @@ class ValidacionAbordajeController extends Controller
         }
 
         return $boleto->codigo_boleto;
-    }
-
-    /**
-     * Obtiene el motivo por el cual el boleto no puede abordar, o null cuando sí puede.
-     */
-    protected function motivoRechazo(Boleto $boleto): ?string
-    {
-        $viaje = $boleto->reserva->viaje;
-        // Las fechas se guardan en UTC: el día que cuenta es el de Ecuador.
-        $zona = config('ferrocarril.zona_horaria');
-        $salida = $viaje->fecha_hora_salida->setTimezone($zona);
-
-        return match (true) {
-            ! $boleto->estaVigente() => "El boleto está en estado {$boleto->estado_boleto}.",
-            $viaje->estado_viaje === 'Cancelado' => 'El viaje fue cancelado.',
-            $viaje->estado_viaje === 'Suspendido' => 'El viaje está suspendido.',
-            ! $salida->isSameDay(now($zona)) => "El boleto corresponde al viaje del {$salida->format('Y-m-d H:i')}.",
-            default => null,
-        };
     }
 }

@@ -44,6 +44,9 @@ return [
             'journal_mode' => env('DB_JOURNAL_MODE', 'wal'),
             'synchronous' => null,
             'transaction_mode' => 'IMMEDIATE',
+            // Laravel cambia una columna rehaciendo la tabla, y SQLite, al renombrarla, revisa
+            // todas las vistas: con las vistas de reportes la migración fallaría.
+            'pragmas' => ['legacy_alter_table' => 'ON'],
         ],
 
         'mysql' => [

@@ -52,4 +52,7 @@ return [
     // Firma el código QR de los boletos. Sin ella se usa la clave de la aplicación.
     'clave_boletos' => env('BOLETOS_CLAVE'),
 
+    // Intentos de envío de un correo a un pasajero antes de darlo por fallido.
+    'max_intentos_avisos' => 6,
+
 ];

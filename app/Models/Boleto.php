@@ -22,6 +22,7 @@ use LogicException;
  * @property int $id_reserva
  * @property int $id_pasajero
  * @property int $id_tarifa
+ * @property int $id_viaje
  * @property string $codigo_boleto
  * @property string $uuid
  * @property string|null $firma
@@ -31,12 +32,14 @@ use LogicException;
  * @property Carbon|null $fecha_emision
  * @property-read Reserva $reserva
  * @property-read Pasajero $pasajero
+ * @property-read Viaje $viaje
  */
 #[Table('boletos', key: 'id_boleto')]
 #[Fillable([
     'id_reserva',
     'id_pasajero',
     'id_tarifa',
+    'id_viaje',
     'codigo_boleto',
     'precio',
     'porcentaje_descuento',
@@ -71,12 +74,14 @@ class Boleto extends Model
     ];
 
     /**
-     * Todo boleto nace con un identificador irrepetible y se firma al emitirse.
+     * Todo boleto nace con un identificador irrepetible, para el viaje de su orden, y se
+     * firma al emitirse.
      */
     protected static function booted(): void
     {
         static::creating(function (Boleto $boleto): void {
             $boleto->uuid ??= (string) Str::uuid();
+            $boleto->id_viaje ??= (int) Reserva::whereKey($boleto->id_reserva)->value('id_viaje');
         });
 
         static::created(function (Boleto $boleto): void {
@@ -106,6 +111,16 @@ class Boleto extends Model
     public function reserva(): BelongsTo
     {
         return $this->belongsTo(Reserva::class, 'id_reserva', 'id_reserva');
+    }
+
+    /**
+     * Obtiene el viaje para el que se emitió, que cambia al reprogramarlo.
+     *
+     * @return BelongsTo<Viaje, $this>
+     */
+    public function viaje(): BelongsTo
+    {
+        return $this->belongsTo(Viaje::class, 'id_viaje', 'id_viaje');
     }
 
     /**
@@ -149,6 +164,16 @@ class Boleto extends Model
     }
 
     /**
+     * Obtiene los cambios de fecha y anulaciones registrados sobre el boleto.
+     *
+     * @return HasMany<CambioBoleto, $this>
+     */
+    public function cambios(): HasMany
+    {
+        return $this->hasMany(CambioBoleto::class, 'id_boleto', 'id_boleto')->orderBy('id_cambio');
+    }
+
+    /**
      * Genera un nuevo código único de boleto, utilizado como contenido del código QR.
      */
     public static function generarCodigo(): string
@@ -161,11 +186,8 @@ class Boleto extends Model
      */
     public function firmar(): void
     {
-        // Sin cargar la relación, para no dejar en el modelo una reserva que luego envejezca.
-        $idViaje = $this->relationLoaded('reserva') ? $this->reserva->id_viaje : (int) $this->reserva()->value('id_viaje');
-
         $this->forceFill([
-            'firma' => FirmaBoleto::firmar($this->uuid, $idViaje, $this->id_pasajero),
+            'firma' => FirmaBoleto::firmar($this->uuid, $this->id_viaje, $this->id_pasajero),
         ])->saveQuietly();
     }
 
@@ -176,7 +198,7 @@ class Boleto extends Model
      */
     public function vigencia(): array
     {
-        $viaje = $this->reserva->viaje;
+        $viaje = $this->viaje;
         $zona = config('ferrocarril.zona_horaria');
 
         [$estado, $mensaje] = match (true) {
@@ -225,7 +247,7 @@ class Boleto extends Model
         DB::transaction(function (): void {
             $this->update(['estado_boleto' => 'Anulado']);
 
-            Viaje::whereKey($this->reserva->id_viaje)->lockForUpdate()->firstOrFail()->liberarAsientos([$this->id_boleto]);
+            Viaje::whereKey($this->id_viaje)->lockForUpdate()->firstOrFail()->liberarAsientos([$this->id_boleto]);
         });
     }
 
@@ -237,6 +259,7 @@ class Boleto extends Model
     protected function casts(): array
     {
         return [
+            'id_viaje' => 'integer',
             'precio' => 'decimal:2',
             'porcentaje_descuento' => 'decimal:2',
             'fecha_emision' => 'datetime',

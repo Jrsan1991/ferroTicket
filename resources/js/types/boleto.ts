@@ -123,5 +123,7 @@ export type Boleto = {
     } | null;
     tarifa?: TarifaResumen;
     reserva?: ReservaResumen;
+    id_viaje: number;
+    viaje?: ViajeResumen;
     validaciones?: ValidacionAbordajeItem[];
 };

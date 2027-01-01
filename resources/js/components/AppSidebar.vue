@@ -21,9 +21,14 @@ import {
     Store,
     Receipt,
     Scale,
+    ChartColumn,
+    QrCode,
+    MailCheck,
 } from '@lucide/vue';
 import { computed } from 'vue';
+import { escaner } from '@/actions/App/Http/Controllers/AbordajeController';
 import { index as atractivosIndex } from '@/actions/App/Http/Controllers/AtractivoTuristicoController';
+import { index as enviosIndex } from '@/actions/App/Http/Controllers/AvisoController';
 import { index as bitacoraIndex } from '@/actions/App/Http/Controllers/BitacoraAuditoriaController';
 import { index as boletosIndex } from '@/actions/App/Http/Controllers/BoletoController';
 import { index as incidenciasIndex } from '@/actions/App/Http/Controllers/IncidenciaOperativaController';
@@ -52,6 +57,7 @@ import {
 } from '@/components/ui/sidebar';
 import { dashboard, taquilla } from '@/routes';
 import { index as conciliacionIndex } from '@/routes/conciliacion';
+import { index as reportesIndex } from '@/routes/reportes';
 import { index as ventasIndex } from '@/routes/ventas';
 import type { NavItem } from '@/types';
 
@@ -78,6 +84,9 @@ const puedeVerValidaciones = computed(() => tienePermiso('validaciones.ver'));
 const puedeVerIncidencias = computed(() => tienePermiso('incidencias.ver'));
 const puedeVender = computed(() => tienePermiso('ventas.registrar'));
 const puedeConciliar = computed(() => tienePermiso('pagos.ver'));
+const puedeVerReportes = computed(() => tienePermiso('reportes.ver'));
+const puedeValidar = computed(() => tienePermiso('validaciones.registrar'));
+const puedeVerEnvios = computed(() => tienePermiso('notificaciones.enviar'));
 const puedeVerVentas = computed(
     () => puedeVender.value || tienePermiso('pagos.ver'),
 );
@@ -127,6 +136,9 @@ const mainNavItems = computed<NavItem[]>(() => [
     ...(puedeConciliar.value
         ? [{ title: 'Conciliación', href: conciliacionIndex(), icon: Scale }]
         : []),
+    ...(puedeVerReportes.value
+        ? [{ title: 'Reportes', href: reportesIndex(), icon: ChartColumn }]
+        : []),
     {
         title: 'Boletos',
         href: boletosIndex(),
@@ -142,6 +154,9 @@ const mainNavItems = computed<NavItem[]>(() => [
         href: pasajerosIndex(),
         icon: UserRound,
     },
+    ...(puedeValidar.value
+        ? [{ title: 'Escáner de andén', href: escaner(), icon: QrCode }]
+        : []),
     ...(puedeVerValidaciones.value
         ? [
               {
@@ -150,6 +165,9 @@ const mainNavItems = computed<NavItem[]>(() => [
                   icon: ScanLine,
               },
           ]
+        : []),
+    ...(puedeVerEnvios.value
+        ? [{ title: 'Envíos de correo', href: enviosIndex(), icon: MailCheck }]
         : []),
     ...(puedeVerBitacora.value
         ? [

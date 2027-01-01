@@ -108,7 +108,7 @@ class FrecuenciaController extends Controller
 
         [$eliminados, $conservados] = DB::transaction(function () use ($frecuencia): array {
             $futuros = $frecuencia->viajes()->where('fecha_hora_salida', '>', now());
-            $eliminados = (clone $futuros)->whereDoesntHave('reservas')->delete();
+            $eliminados = (clone $futuros)->whereDoesntHave('reservas')->whereDoesntHave('boletos')->delete();
             $conservados = $futuros->count();
 
             BitacoraAuditoria::registrar('Eliminacion', $frecuencia, $frecuencia->attributesToArray());

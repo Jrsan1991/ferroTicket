@@ -68,6 +68,23 @@ class BitacoraAuditoria extends Model
     }
 
     /**
+     * Registra una acción del usuario actual que no recae sobre un registro, como una exportación.
+     *
+     * @param  array<string, mixed>  $detalle
+     */
+    public static function registrarEvento(string $accion, string $entidad, array $detalle): self
+    {
+        return static::create([
+            'id_usuario' => Auth::id(),
+            'accion' => $accion,
+            'entidad' => $entidad,
+            'valores_nuevos' => $detalle,
+            'direccion_ip' => request()->ip(),
+            'user_agent' => request()->userAgent(),
+        ]);
+    }
+
+    /**
      * Obtiene los atributos que deben convertirse de tipo.
      *
      * @return array<string, string>

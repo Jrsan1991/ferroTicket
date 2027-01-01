@@ -21,6 +21,7 @@ import {
     SelectValue,
 } from '@/components/ui/select';
 import { clasesEstadoBoleto, tieneBoletoDigital } from '@/lib/boletos';
+import { formatearFechaHora } from '@/lib/compra';
 import { formatearMoneda } from '@/lib/vigencia';
 import type { DatosFiscales, EstadoCompra } from '@/types';
 
@@ -300,6 +301,13 @@ const ESTADOS_REEMBOLSO = {
                                 <span class="font-mono text-xs">
                                     {{ boleto.codigo_boleto }}
                                 </span>
+                            </p>
+                            <p
+                                v-if="boleto.nueva_salida"
+                                class="font-medium text-amber-700 dark:text-amber-300"
+                            >
+                                Cambiado a la salida del
+                                {{ formatearFechaHora(boleto.nueva_salida) }}
                             </p>
                         </div>
                         <div class="flex flex-wrap items-center gap-2">

@@ -26,6 +26,14 @@ class ViajePolicy
     }
 
     /**
+     * El manifiesto tiene datos de pasajeros: lo ve quien opera o controla el viaje.
+     */
+    public function verManifiesto(Usuario $usuario, Viaje $viaje): bool
+    {
+        return $usuario->tienePermiso('incidencias.ver') || $usuario->tienePermiso('validaciones.ver');
+    }
+
+    /**
      * Determinar si el usuario puede crear viajes.
      */
     public function create(Usuario $usuario): bool

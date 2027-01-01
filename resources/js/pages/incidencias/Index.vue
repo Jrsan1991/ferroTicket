@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Head, Link, useForm } from '@inertiajs/vue3';
 import { Eye, Pencil, Plus, Search, ShieldAlert, Trash2 } from '@lucide/vue';
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import {
     destroy,
     index,
@@ -10,6 +10,7 @@ import {
     update,
 } from '@/actions/App/Http/Controllers/IncidenciaOperativaController';
 import Heading from '@/components/Heading.vue';
+import CamposContingencia from '@/components/incidencias/CamposContingencia.vue';
 import InputError from '@/components/InputError.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -38,11 +39,13 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
+import { clasesGravedad, etiquetaContingencia } from '@/lib/incidencias';
 import type {
     EstadoIncidencia,
     GravedadIncidencia,
     Incidencia,
     PermisosIncidencias,
+    TipoContingencia,
     ViajeDetalle,
 } from '@/types';
 
@@ -79,6 +82,10 @@ const formulario = useForm({
     descripcion: '',
     nivel_gravedad: 'Media',
     estado_incidencia: 'Abierta',
+    tipo_contingencia: 'Novedad' as TipoContingencia,
+    minutos_retraso: '' as string | number,
+    notificar_pasajeros: false,
+    acciones: '',
 });
 
 // Filtra las incidencias por texto, tipo y estado seleccionado.
@@ -102,20 +109,6 @@ const incidenciasFiltradas = computed(() => {
         );
     });
 });
-
-// Devuelve las clases visuales según la gravedad de la incidencia.
-function clasesGravedad(gravedad: GravedadIncidencia): string {
-    switch (gravedad) {
-        case 'Baja':
-            return 'border-sky-200 bg-sky-50 text-sky-700 dark:border-sky-500/30 dark:bg-sky-500/10 dark:text-sky-300';
-        case 'Media':
-            return 'border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300';
-        case 'Alta':
-            return 'border-orange-200 bg-orange-50 text-orange-700 dark:border-orange-500/30 dark:bg-orange-500/10 dark:text-orange-300';
-        case 'Critica':
-            return 'border-red-200 bg-red-50 text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300';
-    }
-}
 
 // Devuelve las clases visuales según el estado de la incidencia.
 function clasesEstado(estado: EstadoIncidencia): string {
@@ -142,6 +135,17 @@ function etiquetaViaje(viaje: ViajeDetalle): string {
     return `${viaje.ruta?.estacion_origen} → ${viaje.ruta?.estacion_destino} · ${formatearFechaHora(viaje.fecha_hora_salida)}`;
 }
 
+// Sin viaje no hay salida a la que aplicar una contingencia.
+watch(
+    () => formulario.id_viaje,
+    (viaje) => {
+        if (viaje === SIN_VIAJE) {
+            formulario.tipo_contingencia = 'Novedad';
+            formulario.notificar_pasajeros = false;
+        }
+    },
+);
+
 // Abre el formulario vacío para reportar una nueva incidencia.
 function abrirCreacion(): void {
     incidenciaEnEdicion.value = null;
@@ -161,6 +165,7 @@ function abrirEdicion(incidencia: Incidencia): void {
     formulario.descripcion = incidencia.descripcion;
     formulario.nivel_gravedad = incidencia.nivel_gravedad;
     formulario.estado_incidencia = incidencia.estado_incidencia;
+    formulario.acciones = incidencia.acciones ?? '';
     dialogoFormularioAbierto.value = true;
 }
 
@@ -171,13 +176,28 @@ function guardar(): void {
 
     formulario
         .transform((datos) => {
-            const { estado_incidencia: estado, ...resto } = datos;
+            const {
+                estado_incidencia: estado,
+                tipo_contingencia: contingencia,
+                minutos_retraso: minutos,
+                notificar_pasajeros: notificar,
+                ...resto
+            } = datos;
             const base = {
                 ...resto,
                 id_viaje: datos.id_viaje === SIN_VIAJE ? null : datos.id_viaje,
             };
 
-            return edicion ? { ...base, estado_incidencia: estado } : base;
+            // La contingencia se aplica al reportar; después solo se le hace seguimiento.
+            return edicion
+                ? { ...base, estado_incidencia: estado }
+                : {
+                      ...base,
+                      tipo_contingencia: contingencia,
+                      minutos_retraso:
+                          contingencia === 'Retraso' ? minutos : null,
+                      notificar_pasajeros: notificar,
+                  };
         })
         .submit(destino, {
             preserveScroll: true,
@@ -330,8 +350,20 @@ function confirmarEliminacion(): void {
                                 :data-test="`fila-incidencia-${incidencia.id_incidencia}`"
                             >
                                 <td class="px-4 py-3.5 align-middle">
-                                    <div class="font-medium text-foreground">
+                                    <div
+                                        class="flex flex-wrap items-center gap-2 font-medium text-foreground"
+                                    >
                                         {{ incidencia.tipo_incidencia }}
+                                        <Badge
+                                            v-if="
+                                                etiquetaContingencia(incidencia)
+                                            "
+                                            variant="destructive"
+                                        >
+                                            {{
+                                                etiquetaContingencia(incidencia)
+                                            }}
+                                        </Badge>
                                     </div>
                                     <div
                                         class="mt-0.5 line-clamp-1 max-w-xs text-xs text-muted-foreground"
@@ -482,6 +514,18 @@ function confirmarEliminacion(): void {
                             <InputError :message="formulario.errors.id_viaje" />
                         </div>
 
+                        <CamposContingencia
+                            v-if="
+                                !incidenciaEnEdicion &&
+                                formulario.id_viaje !== SIN_VIAJE
+                            "
+                            v-model:tipo="formulario.tipo_contingencia"
+                            v-model:minutos="formulario.minutos_retraso"
+                            v-model:notificar="formulario.notificar_pasajeros"
+                            :permisos="permisos"
+                            :errores="formulario.errors"
+                        />
+
                         <div class="grid gap-2">
                             <Label>Tipo *</Label>
                             <Select v-model="formulario.tipo_incidencia">
@@ -564,6 +608,19 @@ function confirmarEliminacion(): void {
                             <InputError
                                 :message="formulario.errors.descripcion"
                             />
+                        </div>
+
+                        <div class="grid gap-2 sm:col-span-2">
+                            <Label for="incidencia-acciones"
+                                >Acciones de contingencia</Label
+                            >
+                            <textarea
+                                id="incidencia-acciones"
+                                v-model="formulario.acciones"
+                                rows="2"
+                                class="w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                            />
+                            <InputError :message="formulario.errors.acciones" />
                         </div>
                     </div>
 

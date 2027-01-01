@@ -1,0 +1,311 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "title": "Reporte operativo y comercial de FerroTicket Libertad, versión 1.0",
+    "description": "Formato de intercambio para los GAD. Los importes son cadenas con dos decimales y punto decimal; las fechas y horas, ISO 8601; los porcentajes, números de 0 a 100.",
+    "type": "object",
+    "required": [
+        "$schema",
+        "version_esquema",
+        "sistema",
+        "emisor",
+        "generado_por",
+        "reporte",
+        "integridad"
+    ],
+    "properties": {
+        "$schema": {
+            "type": "string",
+            "description": "Dirección de este esquema."
+        },
+        "version_esquema": { "const": "1.0" },
+        "sistema": { "type": "string" },
+        "emisor": {
+            "type": "object",
+            "required": ["ruc", "razon_social"],
+            "properties": {
+                "ruc": { "type": "string" },
+                "razon_social": { "type": "string" }
+            }
+        },
+        "generado_por": {
+            "type": "string",
+            "description": "Persona que exportó el reporte."
+        },
+        "reporte": {
+            "type": "object",
+            "required": [
+                "titulo",
+                "fecha_corte",
+                "zona_horaria",
+                "moneda",
+                "filtros",
+                "resumen",
+                "ventas",
+                "ocupacion",
+                "procedencia",
+                "cuadre"
+            ],
+            "properties": {
+                "titulo": { "type": "string" },
+                "fecha_corte": {
+                    "type": "string",
+                    "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}[+-]\\d{2}:\\d{2}$",
+                    "description": "Momento en que se consultaron los datos."
+                },
+                "zona_horaria": { "type": "string" },
+                "moneda": { "const": "USD" },
+                "filtros": {
+                    "type": "object",
+                    "required": [
+                        "desde",
+                        "hasta",
+                        "id_ruta",
+                        "ruta",
+                        "tarifa",
+                        "canal",
+                        "agrupar"
+                    ],
+                    "properties": {
+                        "desde": { "$ref": "#/$defs/fecha" },
+                        "hasta": { "$ref": "#/$defs/fecha" },
+                        "id_ruta": {
+                            "type": ["integer", "null"],
+                            "description": "null: todas las rutas."
+                        },
+                        "ruta": { "type": ["string", "null"] },
+                        "tarifa": {
+                            "enum": [
+                                "Adulto",
+                                "Nino",
+                                "Tercera edad",
+                                "Discapacidad",
+                                "Estudiante",
+                                null
+                            ],
+                            "description": "Categoría del pasajero; null: todas."
+                        },
+                        "canal": {
+                            "enum": ["Web", "Agencia", "Taquilla", null]
+                        },
+                        "agrupar": {
+                            "enum": ["ruta", "tarifa", "canal", "dia", "mes"]
+                        }
+                    }
+                },
+                "resumen": {
+                    "type": "object",
+                    "required": [
+                        "ordenes",
+                        "boletos",
+                        "ingresos_brutos",
+                        "devoluciones",
+                        "ingreso_neto",
+                        "iva",
+                        "boletos_anulados",
+                        "ocupacion_porcentaje"
+                    ],
+                    "properties": {
+                        "ordenes": { "$ref": "#/$defs/cantidad" },
+                        "boletos": { "$ref": "#/$defs/cantidad" },
+                        "ingresos_brutos": { "$ref": "#/$defs/importe" },
+                        "devoluciones": { "$ref": "#/$defs/importe" },
+                        "ingreso_neto": { "$ref": "#/$defs/importe" },
+                        "iva": { "$ref": "#/$defs/importe" },
+                        "boletos_anulados": { "$ref": "#/$defs/cantidad" },
+                        "ocupacion_porcentaje": {
+                            "type": "number",
+                            "minimum": 0
+                        }
+                    }
+                },
+                "ventas": {
+                    "type": "object",
+                    "description": "Ventas por fecha de venta. Una orden con varias categorías cuenta en cada grupo, así que las órdenes de las filas pueden sumar más que el total.",
+                    "required": ["filas", "totales"],
+                    "properties": {
+                        "filas": {
+                            "type": "array",
+                            "items": {
+                                "type": "object",
+                                "required": [
+                                    "clave",
+                                    "etiqueta",
+                                    "ordenes",
+                                    "boletos",
+                                    "ingresos_brutos",
+                                    "devoluciones",
+                                    "ingreso_neto"
+                                ],
+                                "properties": {
+                                    "clave": { "type": "string" },
+                                    "etiqueta": { "type": "string" },
+                                    "ordenes": { "$ref": "#/$defs/cantidad" },
+                                    "boletos": { "$ref": "#/$defs/cantidad" },
+                                    "ingresos_brutos": {
+                                        "$ref": "#/$defs/importe"
+                                    },
+                                    "devoluciones": {
+                                        "$ref": "#/$defs/importe"
+                                    },
+                                    "ingreso_neto": {
+                                        "$ref": "#/$defs/importe"
+                                    }
+                                }
+                            }
+                        },
+                        "totales": {
+                            "type": "object",
+                            "required": [
+                                "ordenes",
+                                "boletos",
+                                "ingresos_brutos",
+                                "devoluciones",
+                                "ingreso_neto"
+                            ],
+                            "properties": {
+                                "ordenes": { "$ref": "#/$defs/cantidad" },
+                                "boletos": { "$ref": "#/$defs/cantidad" },
+                                "ingresos_brutos": {
+                                    "$ref": "#/$defs/importe"
+                                },
+                                "devoluciones": { "$ref": "#/$defs/importe" },
+                                "ingreso_neto": { "$ref": "#/$defs/importe" }
+                            }
+                        }
+                    }
+                },
+                "ocupacion": {
+                    "type": "object",
+                    "description": "Viajes que salen en el periodo, sin contar los cancelados ni suspendidos.",
+                    "required": ["filas", "totales"],
+                    "properties": {
+                        "filas": {
+                            "type": "array",
+                            "items": {
+                                "type": "object",
+                                "required": [
+                                    "id_ruta",
+                                    "ruta",
+                                    "viajes",
+                                    "capacidad",
+                                    "boletos",
+                                    "porcentaje"
+                                ],
+                                "properties": {
+                                    "id_ruta": { "type": "integer" },
+                                    "ruta": { "type": "string" },
+                                    "viajes": { "$ref": "#/$defs/cantidad" },
+                                    "capacidad": { "$ref": "#/$defs/cantidad" },
+                                    "boletos": { "$ref": "#/$defs/cantidad" },
+                                    "porcentaje": {
+                                        "type": "number",
+                                        "minimum": 0
+                                    }
+                                }
+                            }
+                        },
+                        "totales": {
+                            "type": "object",
+                            "required": [
+                                "viajes",
+                                "capacidad",
+                                "boletos",
+                                "porcentaje"
+                            ],
+                            "properties": {
+                                "viajes": { "$ref": "#/$defs/cantidad" },
+                                "capacidad": { "$ref": "#/$defs/cantidad" },
+                                "boletos": { "$ref": "#/$defs/cantidad" },
+                                "porcentaje": { "type": "number", "minimum": 0 }
+                            }
+                        }
+                    }
+                },
+                "procedencia": {
+                    "type": "object",
+                    "required": ["filas"],
+                    "properties": {
+                        "filas": {
+                            "type": "array",
+                            "items": {
+                                "type": "object",
+                                "required": [
+                                    "procedencia",
+                                    "boletos",
+                                    "porcentaje"
+                                ],
+                                "properties": {
+                                    "procedencia": {
+                                        "type": "string",
+                                        "description": "Provincia que emitió la cédula, o extranjero si se usó pasaporte."
+                                    },
+                                    "boletos": { "$ref": "#/$defs/cantidad" },
+                                    "porcentaje": {
+                                        "type": "number",
+                                        "minimum": 0
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "cuadre": {
+                    "type": "object",
+                    "required": [
+                        "ordenes_revisadas",
+                        "vendido",
+                        "cobrado",
+                        "facturado",
+                        "devuelto",
+                        "anticipos",
+                        "diferencias",
+                        "cuadra"
+                    ],
+                    "properties": {
+                        "ordenes_revisadas": { "$ref": "#/$defs/cantidad" },
+                        "vendido": { "$ref": "#/$defs/importe" },
+                        "cobrado": { "$ref": "#/$defs/importe" },
+                        "facturado": { "$ref": "#/$defs/importe" },
+                        "devuelto": { "$ref": "#/$defs/importe" },
+                        "anticipos": { "$ref": "#/$defs/importe" },
+                        "diferencias": {
+                            "type": "array",
+                            "items": {
+                                "type": "object",
+                                "required": [
+                                    "codigo_reserva",
+                                    "motivo",
+                                    "vendido",
+                                    "cobrado",
+                                    "facturado"
+                                ],
+                                "properties": {
+                                    "codigo_reserva": { "type": "string" },
+                                    "motivo": { "type": "string" },
+                                    "vendido": { "$ref": "#/$defs/importe" },
+                                    "cobrado": { "$ref": "#/$defs/importe" },
+                                    "facturado": { "type": ["string", "null"] }
+                                }
+                            }
+                        },
+                        "cuadra": { "type": "boolean" }
+                    }
+                }
+            }
+        },
+        "integridad": {
+            "type": "object",
+            "description": "huella = SHA-256, en hexadecimal, del documento sin el campo \"integridad\", serializado en JSON compacto (sin espacios), en UTF-8, sin escapar caracteres Unicode ni barras y conservando el orden de las claves. Detecta archivos alterados o incompletos; no es una firma digital.",
+            "required": ["algoritmo", "huella"],
+            "properties": {
+                "algoritmo": { "const": "sha256" },
+                "huella": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+            }
+        }
+    },
+    "$defs": {
+        "fecha": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "cantidad": { "type": "integer", "minimum": 0 },
+        "importe": { "type": "string", "pattern": "^-?\\d+\\.\\d{2}$" }
+    }
+}

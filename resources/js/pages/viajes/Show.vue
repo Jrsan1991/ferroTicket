@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Head, Link, setLayoutProps } from '@inertiajs/vue3';
-import { ArrowLeft, Plus } from '@lucide/vue';
+import { ArrowLeft, ClipboardList, Plus } from '@lucide/vue';
 import { watchEffect } from 'vue';
 import { create } from '@/actions/App/Http/Controllers/ReservaController';
 import { show as mostrarRuta } from '@/actions/App/Http/Controllers/RutaFerroviariaController';
@@ -9,11 +9,13 @@ import Heading from '@/components/Heading.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { manifiesto } from '@/routes/viajes';
 import type { BreadcrumbItem, ViajeDetalle } from '@/types';
 
 type Props = {
     viaje: ViajeDetalle;
     puedeReservar: boolean;
+    puedeVerManifiesto: boolean;
 };
 
 const props = defineProps<Props>();
@@ -70,6 +72,20 @@ function formatearMoneda(valor: string): string {
                     <Link :href="index()">
                         <ArrowLeft class="size-4" />
                         <span>Volver al listado</span>
+                    </Link>
+                </Button>
+                <Button
+                    v-if="puedeVerManifiesto"
+                    variant="outline"
+                    size="sm"
+                    as-child
+                >
+                    <Link
+                        :href="manifiesto(viaje.id_viaje)"
+                        data-test="ver-manifiesto"
+                    >
+                        <ClipboardList class="size-4" />
+                        <span>Manifiesto</span>
                     </Link>
                 </Button>
                 <Button v-if="puedeReservar" size="sm" as-child>

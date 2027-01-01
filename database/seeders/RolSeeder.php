@@ -75,8 +75,8 @@ class RolSeeder extends Seeder
                 'permisos' => ['boletos.ver', 'validaciones.ver', 'validaciones.registrar', 'incidencias.crear'],
             ],
             'Gestor' => [
-                'descripcion' => 'Gestor institucional (GAD): consulta reservas, boletos y pagos',
-                'permisos' => ['reservas.ver', 'boletos.ver', 'pagos.ver'],
+                'descripcion' => 'Gestor institucional (GAD): consulta reservas, boletos, pagos y reportes',
+                'permisos' => ['reservas.ver', 'boletos.ver', 'pagos.ver', 'reportes.ver', 'reportes.exportar'],
             ],
             'Financiero' => [
                 'descripcion' => 'Personal administrativo y financiero: tarifas y pagos',
@@ -84,6 +84,7 @@ class RolSeeder extends Seeder
                     'tarifas.crear', 'tarifas.editar', 'tarifas.eliminar',
                     'reservas.ver', 'boletos.ver',
                     'pagos.ver', 'pagos.registrar', 'pagos.editar', 'pagos.reembolsar',
+                    'reportes.ver', 'reportes.exportar',
                 ],
             ],
             'Agencia' => [

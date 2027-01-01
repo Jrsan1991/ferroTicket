@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Support\Carbon;
 
 /**
@@ -22,6 +23,9 @@ use Illuminate\Support\Carbon;
  * @property string $estado_incidencia
  * @property Carbon $fecha_reporte
  * @property Carbon|null $fecha_resolucion
+ * @property string $tipo_contingencia
+ * @property int|null $minutos_retraso
+ * @property string|null $acciones
  */
 #[Table('incidencias_operativas', key: 'id_incidencia')]
 #[Fillable([
@@ -33,6 +37,9 @@ use Illuminate\Support\Carbon;
     'estado_incidencia',
     'fecha_reporte',
     'fecha_resolucion',
+    'tipo_contingencia',
+    'minutos_retraso',
+    'acciones',
 ])]
 class IncidenciaOperativa extends Model
 {
@@ -47,7 +54,25 @@ class IncidenciaOperativa extends Model
     protected $attributes = [
         'nivel_gravedad' => 'Media',
         'estado_incidencia' => 'Abierta',
+        'tipo_contingencia' => 'Novedad',
     ];
+
+    /**
+     * Lo que puede pasarle a la salida: nada, sale más tarde o no sale.
+     *
+     * @var list<string>
+     */
+    public const CONTINGENCIAS = ['Novedad', 'Retraso', 'Cancelacion'];
+
+    /**
+     * Los boletos a los que alcanzó la contingencia cuando se registró.
+     *
+     * @return BelongsToMany<Boleto, $this>
+     */
+    public function boletosAfectados(): BelongsToMany
+    {
+        return $this->belongsToMany(Boleto::class, 'incidencia_boletos', 'id_incidencia', 'id_boleto');
+    }
 
     /**
      * Obtiene el viaje afectado por la incidencia.

@@ -8,6 +8,8 @@ use App\Models\Viaje;
 use Database\Factories\PasajeroFactory;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Testing\TestResponse;
+use Symfony\Component\Mailer\SentMessage;
+use Symfony\Component\Mime\Email;
 use Tests\TestCase;
 
 /*
@@ -147,6 +149,20 @@ function avisarPago(TransaccionPago $transaccion, string $estado): TestResponse
     ['cuerpo' => $cuerpo, 'cabeceras' => $cabeceras] = app(PasarelaSimulada::class)->firmar($transaccion, $estado);
 
     return entregarAviso($cuerpo, $cabeceras);
+}
+
+/**
+ * El último correo aceptado por el transporte de pruebas cuyo asunto empieza así.
+ */
+function correoConAsunto(string $inicio): Email
+{
+    $correo = app('mailer')->getSymfonyTransport()->messages()
+        ->map(fn (SentMessage $enviado) => $enviado->getOriginalMessage())
+        ->last(fn (Email $mensaje) => str_starts_with((string) $mensaje->getSubject(), $inicio));
+
+    expect($correo)->not->toBeNull("No se envió ningún correo «{$inicio}».");
+
+    return $correo;
 }
 
 /**

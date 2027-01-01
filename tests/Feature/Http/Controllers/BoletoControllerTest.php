@@ -66,11 +66,22 @@ describe('update', function () {
         $boleto = Boleto::factory()->for(Reserva::factory()->for($viaje)->confirmada())->create();
 
         $this->actingAs(Usuario::factory()->conPermisos(['boletos.anular'])->create())
-            ->patchJson(route('boletos.update', $boleto), ['estado_boleto' => 'Anulado'])
+            ->patchJson(route('boletos.update', $boleto), ['estado_boleto' => 'Anulado', 'motivo' => 'Pedido del pasajero'])
             ->assertOk()
             ->assertJsonPath('estado_boleto', 'Anulado');
 
         expect($viaje->fresh()->asientos_disponibles)->toBe(10);
+    });
+
+    it('requires the reason to void a ticket', function () {
+        $boleto = Boleto::factory()->create();
+
+        $this->actingAs(Usuario::factory()->conPermisos(['boletos.anular'])->create())
+            ->patchJson(route('boletos.update', $boleto), ['estado_boleto' => 'Anulado'])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('motivo');
+
+        expect($boleto->fresh()->estado_boleto)->toBe('Emitido');
     });
 
     it('voids the ticket and redirects back on an Inertia form submission', function () {
@@ -79,7 +90,7 @@ describe('update', function () {
 
         $this->actingAs(Usuario::factory()->conPermisos(['boletos.anular'])->create())
             ->from(route('boletos.show', $boleto))
-            ->patch(route('boletos.update', $boleto), ['estado_boleto' => 'Anulado'])
+            ->patch(route('boletos.update', $boleto), ['estado_boleto' => 'Anulado', 'motivo' => 'Pedido del pasajero'])
             ->assertRedirect(route('boletos.show', $boleto));
 
         expect($boleto->fresh()->estado_boleto)->toBe('Anulado');
@@ -90,7 +101,7 @@ describe('update', function () {
         $boleto = Boleto::factory()->usado()->create();
 
         $this->actingAs(Usuario::factory()->conPermisos(['boletos.anular'])->create())
-            ->patchJson(route('boletos.update', $boleto), ['estado_boleto' => 'Anulado'])
+            ->patchJson(route('boletos.update', $boleto), ['estado_boleto' => 'Anulado', 'motivo' => 'Pedido del pasajero'])
             ->assertConflict()
             ->assertJsonPath('mensaje', 'No se puede anular un boleto en estado Usado');
     });
@@ -100,7 +111,7 @@ describe('update', function () {
 
         $this->actingAs(Usuario::factory()->conPermisos(['boletos.anular'])->create())
             ->from(route('boletos.show', $boleto))
-            ->patch(route('boletos.update', $boleto), ['estado_boleto' => 'Anulado'])
+            ->patch(route('boletos.update', $boleto), ['estado_boleto' => 'Anulado', 'motivo' => 'Pedido del pasajero'])
             ->assertRedirect(route('boletos.show', $boleto));
 
         expect($boleto->fresh()->estado_boleto)->toBe('Usado');

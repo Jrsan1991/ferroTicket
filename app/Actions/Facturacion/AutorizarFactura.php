@@ -2,6 +2,7 @@
 
 namespace App\Actions\Facturacion;
 
+use App\Actions\Avisos\DespacharAvisos;
 use App\Exceptions\SriNoDisponible;
 use App\Models\FacturaElectronica;
 
@@ -56,6 +57,10 @@ class AutorizarFactura
             'mensaje' => $respuesta['mensaje'],
             'proximo_intento_en' => null,
         ]);
+
+        if ($respuesta['autorizada']) {
+            app(DespacharAvisos::class)->factura($factura);
+        }
 
         return $factura;
     }

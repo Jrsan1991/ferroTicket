@@ -2,6 +2,8 @@
 
 namespace App\Actions\Documentos;
 
+use Closure;
+
 /**
  * Generador mínimo de PDF: páginas A4 con texto Helvetica y rectángulos.
  *
@@ -62,6 +64,27 @@ class DocumentoPdf
     public function nuevaPagina(): void
     {
         $this->paginas[] = '';
+    }
+
+    /**
+     * Dibuja en cada página ya escrita, por ejemplo para numerarlas al terminar.
+     * Lo que se dibuje no puede abrir páginas nuevas.
+     *
+     * @param  Closure(int, int): void  $dibujar  Recibe el número de página y el total.
+     */
+    public function enCadaPagina(Closure $dibujar): void
+    {
+        $escritas = $this->paginas;
+        $paginas = [];
+
+        foreach ($escritas as $indice => $contenido) {
+            // Mientras se dibuja, la única página es la que se está completando.
+            $this->paginas = [$contenido];
+            $dibujar($indice + 1, count($escritas));
+            $paginas[] = $this->paginas[0];
+        }
+
+        $this->paginas = $paginas;
     }
 
     /**

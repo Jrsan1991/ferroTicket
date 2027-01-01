@@ -120,6 +120,16 @@ class Viaje extends Model
     }
 
     /**
+     * Los boletos emitidos para este viaje, incluidos los que llegaron por cambio de fecha.
+     *
+     * @return HasMany<Boleto, $this>
+     */
+    public function boletos(): HasMany
+    {
+        return $this->hasMany(Boleto::class, 'id_viaje', 'id_viaje');
+    }
+
+    /**
      * Obtiene las incidencias operativas reportadas en este viaje.
      *
      * @return HasMany<IncidenciaOperativa, $this>

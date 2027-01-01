@@ -34,7 +34,7 @@ class EstadoDeCompra
         bool $verBoletos = true,
         bool $verFactura = true,
     ): array {
-        $reserva->loadMissing(['viaje.ruta', 'pasajeros', 'boletos.pasajero', 'boletos.asiento.vagon', 'factura', 'reembolsos']);
+        $reserva->loadMissing(['viaje.ruta', 'pasajeros', 'boletos.pasajero', 'boletos.asiento.vagon', 'boletos.viaje', 'factura', 'reembolsos']);
 
         return [
             'cobro' => $puedePagar && $reserva->estaPendiente() ? $this->cobro($reserva, $invitado) : null,
@@ -45,8 +45,8 @@ class EstadoDeCompra
                     : route('home'),
             ],
             'boletos' => $reserva->boletos
-                // Un boleto anulado antes de pagarse nunca se emitió: no hay nada que presentar.
-                ->reject(fn (Boleto $boleto): bool => $boleto->estado_boleto === 'Pendiente'
+                // Uno anulado antes de pagarse nunca se emitió, y de uno reprogramado vale su reemplazo.
+                ->reject(fn (Boleto $boleto): bool => in_array($boleto->estado_boleto, ['Pendiente', 'Reprogramado'], true)
                     || ($boleto->estado_boleto === 'Anulado' && $boleto->firma === null))
                 ->sortBy('id_boleto')
                 ->map(fn (Boleto $boleto): array => [
@@ -56,6 +56,10 @@ class EstadoDeCompra
                     'pasajero' => "{$boleto->pasajero->nombre} {$boleto->pasajero->apellido}",
                     'vagon' => $boleto->asiento?->vagon?->numero,
                     'asiento' => $boleto->asiento?->numero,
+                    // Solo se indica cuando cambió de fecha y ya no es la salida de la orden.
+                    'nueva_salida' => $boleto->id_viaje === $reserva->id_viaje
+                        ? null
+                        : $boleto->viaje->fecha_hora_salida->toIso8601String(),
                     'url_digital' => ! $verBoletos ? null : ($invitado
                         ? $reserva->urlInvitado('ordenes.boletos.show', ['boleto' => $boleto->uuid])
                         : route('boletos.digital', $boleto)),

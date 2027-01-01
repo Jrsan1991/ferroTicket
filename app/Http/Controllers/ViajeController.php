@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\Incidencias\RegistrarContingencia;
 use App\Models\Frecuencia;
 use App\Models\RutaFerroviaria;
 use App\Models\Viaje;
@@ -36,6 +37,7 @@ class ViajeController extends Controller
 
         return Inertia::render('viajes/Index', [
             'viajes' => $viajes,
+            'puedeVerManifiesto' => $usuario->tienePermiso('incidencias.ver') || $usuario->tienePermiso('validaciones.ver'),
             'rutas' => RutaFerroviaria::activas()->orderBy('nombre')->get(['id_ruta', 'codigo_ruta', 'nombre', 'estacion_origen', 'estacion_destino']),
             'estados' => Viaje::ESTADOS,
             'convoyes' => Viaje::query()->distinct()->orderBy('convoy')->pluck('convoy'),
@@ -68,6 +70,7 @@ class ViajeController extends Controller
         return Inertia::render('viajes/Show', [
             'viaje' => $viaje->loadCount('reservas'),
             'puedeReservar' => $viaje->aceptaReservas() && $viaje->asientos_disponibles > 0,
+            'puedeVerManifiesto' => $request->user()->can('verManifiesto', $viaje),
         ]);
     }
 
@@ -114,7 +117,7 @@ class ViajeController extends Controller
     /**
      * Actualiza el viaje indicado.
      */
-    public function update(Request $request, Viaje $viaje): JsonResponse|RedirectResponse
+    public function update(Request $request, Viaje $viaje, RegistrarContingencia $contingencia): JsonResponse|RedirectResponse
     {
         Gate::authorize('update', $viaje);
 
@@ -135,7 +138,8 @@ class ViajeController extends Controller
             $data['convoy'] = Viaje::nombreConvoy($data['convoy']);
         }
 
-        DB::transaction(function () use ($viaje, $data): void {
+        $aviso = DB::transaction(function () use ($viaje, $data, $request, $contingencia): ?array {
+            $estadoAnterior = $viaje->estado_viaje;
             $ocupabaConvoy = ! in_array($viaje->estado_viaje, Viaje::ESTADOS_SIN_CONVOY, true);
             $capacidad = isset($data['capacidad_total']) ? (int) $data['capacidad_total'] : null;
             $libres = isset($data['asientos_disponibles']) ? (int) $data['asientos_disponibles'] : null;
@@ -159,15 +163,49 @@ class ViajeController extends Controller
             if ($libres !== null) {
                 $viaje->fijarDisponibles($libres);
             }
+
+            return $this->avisarSiDejaDeSalir($viaje, $estadoAnterior, $request->user()->id_usuario, $contingencia);
         });
 
         if ($request->expectsJson()) {
             return response()->json($viaje->load('ruta'));
         }
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => 'El viaje fue actualizado correctamente.']);
+        $sinCorreo = $aviso['sin_correo'] ?? 0;
+
+        Inertia::flash('toast', $sinCorreo > 0
+            ? ['type' => 'warning', 'message' => "El viaje fue actualizado. {$sinCorreo} orden(es) sin correo: hay que avisarles por teléfono o en boletería."]
+            : ['type' => 'success', 'message' => 'El viaje fue actualizado correctamente.']);
 
         return back();
+    }
+
+    /**
+     * Cancelar o suspender desde la programación deja la misma constancia y avisa igual
+     * que registrarlo como incidencia.
+     *
+     * @return array{boletos: int, ordenes: int, sin_correo: int}|null Lo avisado, si hubo a quién.
+     */
+    protected function avisarSiDejaDeSalir(Viaje $viaje, string $estadoAnterior, int $idUsuario, RegistrarContingencia $contingencia): ?array
+    {
+        if ($viaje->estado_viaje === $estadoAnterior
+            || ! in_array($viaje->estado_viaje, Viaje::ESTADOS_SIN_CONVOY, true)
+            || ! $viaje->boletos()->whereIn('estado_boleto', ['Emitido', 'Usado'])->exists()) {
+            return null;
+        }
+
+        $cancelado = $viaje->estado_viaje === 'Cancelado';
+
+        return $contingencia($viaje->incidencias()->create([
+            'id_usuario' => $idUsuario,
+            'tipo_incidencia' => 'Otra',
+            'tipo_contingencia' => $cancelado ? 'Cancelacion' : 'Novedad',
+            'nivel_gravedad' => $cancelado ? 'Critica' : 'Alta',
+            'descripcion' => $cancelado
+                ? 'La salida se canceló desde la programación de viajes.'
+                : 'La salida quedó suspendida desde la programación de viajes.',
+            'fecha_reporte' => now(),
+        ]));
     }
 
     /**
@@ -177,7 +215,8 @@ class ViajeController extends Controller
     {
         Gate::authorize('delete', $viaje);
 
-        if ($viaje->reservas()->exists()) {
+        // Un viaje sin reservas propias puede tener boletos que llegaron por cambio de fecha.
+        if ($viaje->reservas()->exists() || $viaje->boletos()->exists()) {
             if ($request->expectsJson()) {
                 return response()->json(['mensaje' => 'El viaje tiene reservas asociadas'], 409);
             }
