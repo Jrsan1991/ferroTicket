@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AbordajeController;
+use App\Http\Controllers\AlertaSeguridadController;
 use App\Http\Controllers\AtractivoTuristicoController;
 use App\Http\Controllers\AvisoController;
 use App\Http\Controllers\BitacoraAuditoriaController;
@@ -18,6 +19,7 @@ use App\Http\Controllers\EstacionController;
 use App\Http\Controllers\FacturaController;
 use App\Http\Controllers\FrecuenciaController;
 use App\Http\Controllers\IncidenciaOperativaController;
+use App\Http\Controllers\InformeForenseController;
 use App\Http\Controllers\ManifiestoController;
 use App\Http\Controllers\MatrizPermisoController;
 use App\Http\Controllers\NotificacionController;
@@ -29,6 +31,7 @@ use App\Http\Controllers\PortalController;
 use App\Http\Controllers\ReembolsoController;
 use App\Http\Controllers\ReglaDescuentoController;
 use App\Http\Controllers\ReporteController;
+use App\Http\Controllers\ReporteProgramadoController;
 use App\Http\Controllers\ReservaController;
 use App\Http\Controllers\RolController;
 use App\Http\Controllers\RutaFerroviariaController;
@@ -190,15 +193,41 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::apiResource('notificaciones', NotificacionController::class)
         ->parameters(['notificaciones' => 'notificacion']);
 
+    Route::get('bitacora/informe/{formato}', InformeForenseController::class)
+        ->whereIn('formato', ['pdf', 'csv'])
+        ->middleware('throttle:10,1,informe-forense')
+        ->name('bitacora.informe');
+    Route::post('bitacora/verificar', [BitacoraAuditoriaController::class, 'verificar'])
+        ->middleware('throttle:10,1,bitacora-verificar')
+        ->name('bitacora.verificar');
+    // La bitácora es de solo adición: estas rutas existen para negar el intento y anotarlo.
+    Route::match(['put', 'patch', 'delete'], 'bitacora/{registro}', [BitacoraAuditoriaController::class, 'inmutable'])
+        ->name('bitacora.inmutable');
     Route::apiResource('bitacora', BitacoraAuditoriaController::class)
         ->only(['index', 'show'])
         ->parameters(['bitacora' => 'registro']);
+
+    Route::prefix('seguridad')->name('alertas.')->controller(AlertaSeguridadController::class)->group(function () {
+        Route::get('alertas', 'index')->name('index');
+        Route::get('alertas/{alerta}', 'show')->name('show');
+        Route::patch('alertas/{alerta}', 'update')->name('update');
+        Route::put('reglas/{regla}', 'regla')->name('reglas.update');
+    });
 
     Route::get('reportes', [ReporteController::class, 'index'])->name('reportes.index');
     Route::get('reportes/exportar/{formato}', [ReporteController::class, 'exportar'])
         ->whereIn('formato', ['pdf', 'xlsx', 'json'])
         ->middleware('throttle:30,1,reportes-exportar')
         ->name('reportes.exportar');
+
+    Route::prefix('reportes/programados')->name('reportes.programados.')->controller(ReporteProgramadoController::class)->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::post('/', 'store')->name('store');
+        Route::put('{programado}', 'update')->name('update');
+        Route::patch('{programado}/estado', 'estado')->name('estado');
+        Route::post('{programado}/enviar', 'enviar')->middleware('throttle:10,1,reportes-enviar')->name('enviar');
+        Route::delete('{programado}', 'destroy')->name('destroy');
+    });
 });
 
 require __DIR__.'/settings.php';

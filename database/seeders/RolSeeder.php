@@ -91,6 +91,10 @@ class RolSeeder extends Seeder
                 'descripcion' => 'Agencia turística autorizada a comprar cupos en grupo',
                 'permisos' => ['reservas.grupales'],
             ],
+            'Auditor' => [
+                'descripcion' => 'Responsable de seguridad y auditoría: bitácora, alertas e informes forenses',
+                'permisos' => ['bitacora.ver', 'bitacora.exportar', 'alertas.ver', 'alertas.gestionar'],
+            ],
         ];
     }
 }

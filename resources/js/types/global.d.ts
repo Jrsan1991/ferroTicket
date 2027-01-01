@@ -20,6 +20,7 @@ declare module '@inertiajs/core' {
             name: string;
             auth: Auth;
             sidebarOpen: boolean;
+            alertasNuevas: number | null;
             privacidad: {
                 version: string;
                 consentimientoPendiente: boolean;

@@ -70,6 +70,7 @@ class Rol extends Model
         'atractivos.crear', 'atractivos.editar', 'atractivos.eliminar', 'atractivos.acreditar',
         'ventas.registrar', 'reservas.grupales',
         'reportes.ver', 'reportes.exportar',
+        'bitacora.exportar', 'alertas.ver', 'alertas.gestionar',
     ];
 
     /**

@@ -19,6 +19,7 @@ import {
     show as mostrarViaje,
 } from '@/actions/App/Http/Controllers/ViajeController';
 import Heading from '@/components/Heading.vue';
+import TableroEjecutivo from '@/components/tablero/TableroEjecutivo.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -29,7 +30,7 @@ import {
     CardTitle,
 } from '@/components/ui/card';
 import { dashboard } from '@/routes';
-import type { Reserva, ViajeDetalle } from '@/types';
+import type { Reserva, Tablero, ViajeDetalle } from '@/types';
 
 type Props = {
     alcanceGlobal: boolean;
@@ -43,6 +44,8 @@ type Props = {
     };
     proximosViajes: ViajeDetalle[];
     reservasRecientes: Reserva[];
+    /** Solo para quien puede ver los reportes. */
+    tablero: Tablero | null;
 };
 
 const props = defineProps<Props>();
@@ -130,6 +133,8 @@ function formatearFechaHora(fecha: string): string {
             "
         />
 
+        <TableroEjecutivo v-if="tablero" :tablero="tablero" />
+
         <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             <Card
                 v-for="tarjeta in tarjetas"
@@ -156,7 +161,8 @@ function formatearFechaHora(fecha: string): string {
                 </CardContent>
             </Card>
 
-            <Card v-if="indicadores.ingresos !== null" class="py-4">
+            <!-- El tablero ya muestra los ingresos, por periodo y sin devoluciones. -->
+            <Card v-if="indicadores.ingresos !== null && !tablero" class="py-4">
                 <CardHeader
                     class="flex flex-row items-center justify-between pb-2"
                 >

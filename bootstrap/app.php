@@ -1,9 +1,13 @@
 <?php
 
+use App\Actions\Auditoria\SelloBitacora;
+use App\Actions\Seguridad\DetectorAnomalias;
 use App\Http\Middleware\EnsureUsuarioIsActive;
 use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
+use App\Http\Middleware\RegistrarOperacion;
 use App\Http\Middleware\RequiereSegundoFactor;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -31,6 +35,7 @@ return Application::configure(basePath: dirname(__DIR__))
             // Va después de Inertia para que sus redirecciones se conviertan en 303 en PUT, PATCH y DELETE.
             EnsureUsuarioIsActive::class,
             RequiereSegundoFactor::class,
+            RegistrarOperacion::class,
             AddLinkHeadersForPreloadedAssets::class,
         ]);
     })
@@ -38,4 +43,11 @@ return Application::configure(basePath: dirname(__DIR__))
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
         );
+
+        // Una consulta directa contra la bitácora la frena la base de datos: queda la alerta.
+        $exceptions->report(function (QueryException $excepcion): void {
+            if (str_contains($excepcion->getMessage(), SelloBitacora::AVISO_INMUTABLE)) {
+                app(DetectorAnomalias::class)->bitacoraAlterada('La base de datos rechazó un cambio directo sobre la bitácora.');
+            }
+        });
     })->create();

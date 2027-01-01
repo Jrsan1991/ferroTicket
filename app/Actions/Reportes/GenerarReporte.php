@@ -58,7 +58,7 @@ class GenerarReporte
     {
         $zona = config('ferrocarril.zona_horaria');
         $rutas = RutaFerroviaria::query()->pluck('nombre', 'id_ruta')->all();
-        $ventas = $this->acumularVentas($filtros);
+        $ventas = $this->acumularVentas($filtros, [$filtros->agrupar]);
         $totales = $this->cifras($ventas['totales']);
         $ocupacion = $this->ocupacion($filtros, $rutas);
 
@@ -83,7 +83,7 @@ class GenerarReporte
                 'ocupacion_porcentaje' => $ocupacion['totales']['porcentaje'],
             ],
             'ventas' => [
-                'filas' => $this->filasDeVentas($ventas['grupos'], $filtros->agrupar, $rutas),
+                'filas' => $this->filasDeVentas($ventas['grupos'][$filtros->agrupar] ?? [], $filtros->agrupar, $rutas),
                 'totales' => $totales,
             ],
             'ocupacion' => $ocupacion,
@@ -93,16 +93,42 @@ class GenerarReporte
     }
 
     /**
+     * Las cifras del tablero: lo mismo que un reporte, agrupado de varias formas a la vez y
+     * sin el cuadre. Al salir del mismo cálculo, no pueden contradecirse.
+     *
+     * @param  list<string>  $dimensiones  Claves de FiltrosReporte::AGRUPACIONES.
+     * @return array{totales: Totales, grupos: array<string, list<array<string, int|string>>>, ocupacion: array{filas: array<int, array{id_ruta: int, ruta: string, viajes: int, capacidad: int, boletos: int, porcentaje: float}>, totales: array{viajes: int, capacidad: int, boletos: int, porcentaje: float}}, procedencia: list<array{procedencia: string, boletos: int, porcentaje: float}>}
+     */
+    public function indicadores(FiltrosReporte $filtros, array $dimensiones): array
+    {
+        $rutas = RutaFerroviaria::query()->pluck('nombre', 'id_ruta')->all();
+        $ventas = $this->acumularVentas($filtros, $dimensiones, conCuadre: false);
+        $grupos = [];
+
+        foreach ($dimensiones as $dimension) {
+            $grupos[$dimension] = $this->filasDeVentas($ventas['grupos'][$dimension] ?? [], $dimension, $rutas);
+        }
+
+        return [
+            'totales' => $this->cifras($ventas['totales']),
+            'grupos' => $grupos,
+            'ocupacion' => $this->ocupacion($filtros, $rutas),
+            'procedencia' => $this->procedencia($ventas['procedencia']),
+        ];
+    }
+
+    /**
      * Recorre las ventas una por una y va sumando, sin cargar el periodo entero en memoria.
      * De paso contrasta cada una con lo cobrado y facturado.
      *
-     * @return array{totales: Suma, grupos: array<array-key, Suma>, iva: int, anulados: int, procedencia: array<string, int>, cuadre: array<string, mixed>}
+     * @param  list<string>  $dimensiones  Por qué agrupar; todas se llenan en la misma pasada.
+     * @return array{totales: Suma, grupos: array<string, array<array-key, Suma>>, iva: int, anulados: int, procedencia: array<string, int>, cuadre: array<string, mixed>|null}
      */
-    protected function acumularVentas(FiltrosReporte $filtros): array
+    protected function acumularVentas(FiltrosReporte $filtros, array $dimensiones, bool $conCuadre = true): array
     {
         $devueltos = $this->sumasPorReserva(Reembolso::query()->where('estado', Reembolso::PROCESADO), 'monto', $filtros);
-        $cobrados = $this->sumasPorReserva(Pago::query()->where('estado_pago', 'Aprobado'), 'monto', $filtros);
-        $facturados = $this->sumasPorReserva(FacturaElectronica::query(), 'importe_total', $filtros);
+        $cobrados = $conCuadre ? $this->sumasPorReserva(Pago::query()->where('estado_pago', 'Aprobado'), 'monto', $filtros) : [];
+        $facturados = $conCuadre ? $this->sumasPorReserva(FacturaElectronica::query(), 'importe_total', $filtros) : [];
         $utc = new DateTimeZone('UTC');
         $zona = new DateTimeZone(config('ferrocarril.zona_horaria'));
 
@@ -114,7 +140,7 @@ class GenerarReporte
         $revisado = ['vendido' => 0, 'cobrado' => 0, 'facturado' => 0, 'devuelto' => 0];
         $diferencias = [];
         // Solo al filtrar o agrupar por tarifa hay que repartir cada venta entre sus boletos.
-        $porTarifa = $filtros->tarifa !== null || $filtros->agrupar === 'tarifa';
+        $porTarifa = $filtros->tarifa !== null || in_array('tarifa', $dimensiones, true);
         $diaLocal = fn (string $fecha): string => (new DateTimeImmutable($fecha, $utc))->setTimezone($zona)->format('Y-m-d');
 
         foreach ($this->ventas($filtros) as $filas) {
@@ -146,19 +172,29 @@ class GenerarReporte
                 continue;
             }
 
+            foreach ($dimensiones as $dimension) {
+                $tocados = [];
+
+                foreach ($partes as $parte) {
+                    $clave = match ($dimension) {
+                        'ruta' => (int) $venta->id_ruta,
+                        'tarifa' => $parte['tipo'],
+                        'canal' => (string) $venta->canal,
+                        'mes' => substr($diaLocal($venta->fecha_venta), 0, 7),
+                        default => $diaLocal($venta->fecha_venta),
+                    };
+                    $suma = $grupos[$dimension][$clave] ?? self::SIN_VENTAS;
+                    // Una orden repartida en varias partes cuenta una sola vez en cada grupo.
+                    $suma['ordenes'] += isset($tocados[$clave]) ? 0 : 1;
+                    $suma['boletos'] += $parte['boletos'];
+                    $suma['bruto'] += $parte['bruto'];
+                    $suma['devuelto'] += $parte['devuelto'];
+                    $grupos[$dimension][$clave] = $suma;
+                    $tocados[$clave] = true;
+                }
+            }
+
             foreach ($partes as $parte) {
-                $clave = match ($filtros->agrupar) {
-                    'ruta' => (int) $venta->id_ruta,
-                    'tarifa' => $parte['tipo'],
-                    'canal' => (string) $venta->canal,
-                    'mes' => substr($diaLocal($venta->fecha_venta), 0, 7),
-                    default => $diaLocal($venta->fecha_venta),
-                };
-                $grupos[$clave] ??= self::SIN_VENTAS;
-                $grupos[$clave]['ordenes']++;
-                $grupos[$clave]['boletos'] += $parte['boletos'];
-                $grupos[$clave]['bruto'] += $parte['bruto'];
-                $grupos[$clave]['devuelto'] += $parte['devuelto'];
                 $totales['boletos'] += $parte['boletos'];
                 $totales['bruto'] += $parte['bruto'];
                 $totales['devuelto'] += $parte['devuelto'];
@@ -166,6 +202,10 @@ class GenerarReporte
             }
 
             $totales['ordenes']++;
+
+            if (! $conCuadre) {
+                continue;
+            }
 
             // El cuadre compara la orden completa.
             $cobrado = $cobrados[$reserva] ?? 0;
@@ -193,7 +233,7 @@ class GenerarReporte
             'iva' => $iva,
             'anulados' => $anulados,
             'procedencia' => $procedencia,
-            'cuadre' => $this->cuadre($filtros, $totales['ordenes'], $revisado, $diferencias),
+            'cuadre' => $conCuadre ? $this->cuadre($filtros, $totales['ordenes'], $revisado, $diferencias) : null,
         ];
     }
 

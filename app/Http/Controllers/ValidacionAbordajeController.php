@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Actions\Abordaje\AbordarBoleto;
 use App\Actions\Boletos\FirmaBoleto;
+use App\Actions\Seguridad\DetectorAnomalias;
 use App\Models\Boleto;
 use App\Models\ValidacionAbordaje;
 use Illuminate\Http\JsonResponse;
@@ -123,6 +124,7 @@ class ValidacionAbordajeController extends Controller
 
         if ($boleto === null) {
             Log::warning('QR de boleto alterado o falso en el abordaje.', ['id_usuario' => $request->user()->id_usuario]);
+            app(DetectorAnomalias::class)->qrFraudulento($request->user()->id_usuario, $request->string('id_dispositivo')->value() ?: null);
 
             throw ValidationException::withMessages(['codigo_boleto' => 'El código QR fue alterado o no es auténtico.']);
         }

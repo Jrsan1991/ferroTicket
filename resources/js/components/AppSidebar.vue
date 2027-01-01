@@ -8,6 +8,7 @@ import {
     CalendarCheck,
     CreditCard,
     ShieldAlert,
+    Siren,
     UserRound,
     MapPin,
     FolderGit2,
@@ -56,6 +57,7 @@ import {
     SidebarMenuItem,
 } from '@/components/ui/sidebar';
 import { dashboard, taquilla } from '@/routes';
+import { index as alertasIndex } from '@/routes/alertas';
 import { index as conciliacionIndex } from '@/routes/conciliacion';
 import { index as reportesIndex } from '@/routes/reportes';
 import { index as ventasIndex } from '@/routes/ventas';
@@ -80,6 +82,7 @@ function tienePermiso(permiso: string): boolean {
 const puedeVerUsuarios = computed(() => tienePermiso('usuarios.ver'));
 const puedeVerRoles = computed(() => tienePermiso('roles.ver'));
 const puedeVerBitacora = computed(() => tienePermiso('bitacora.ver'));
+const puedeVerAlertas = computed(() => tienePermiso('alertas.ver'));
 const puedeVerValidaciones = computed(() => tienePermiso('validaciones.ver'));
 const puedeVerIncidencias = computed(() => tienePermiso('incidencias.ver'));
 const puedeVender = computed(() => tienePermiso('ventas.registrar'));
@@ -175,6 +178,16 @@ const mainNavItems = computed<NavItem[]>(() => [
                   title: 'Bitácora',
                   href: bitacoraIndex(),
                   icon: ClipboardList,
+              },
+          ]
+        : []),
+    ...(puedeVerAlertas.value
+        ? [
+              {
+                  title: 'Alertas de seguridad',
+                  href: alertasIndex(),
+                  icon: Siren,
+                  badge: page.props.alertasNuevas ?? 0,
               },
           ]
         : []),

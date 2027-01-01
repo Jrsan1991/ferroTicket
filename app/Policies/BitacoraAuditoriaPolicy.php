@@ -22,4 +22,12 @@ class BitacoraAuditoriaPolicy
     {
         return $usuario->tienePermiso('bitacora.ver');
     }
+
+    /**
+     * Determinar si el usuario puede sacar informes forenses de la bitácora.
+     */
+    public function export(Usuario $usuario): bool
+    {
+        return $usuario->tienePermiso('bitacora.exportar');
+    }
 }

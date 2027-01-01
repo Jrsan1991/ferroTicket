@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Settings;
 
 use App\Http\Controllers\Controller;
+use App\Models\BitacoraAuditoria;
 use App\Models\IntentoAcceso;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -42,6 +43,8 @@ class PrivacidadController extends Controller
                 ->latest('id_intento')
                 ->get(['exitoso', 'motivo', 'direccion_ip', 'user_agent', 'created_at']),
         ];
+
+        BitacoraAuditoria::registrarEvento('Exportar', 'DatosPersonales', [], $usuario->id_usuario);
 
         return response()->json(
             $datos,

@@ -5,11 +5,7 @@ use App\Models\NotificacionEnviada;
 use App\Models\Reserva;
 use App\Models\Usuario;
 use App\Models\Viaje;
-use Illuminate\Support\Facades\Mail;
 use Inertia\Testing\AssertableInertia;
-use Symfony\Component\Mailer\Exception\TransportException;
-use Symfony\Component\Mailer\SentMessage;
-use Symfony\Component\Mailer\Transport\AbstractTransport;
 use Symfony\Component\Mime\Email;
 use Symfony\Component\Mime\Part\DataPart;
 
@@ -24,23 +20,6 @@ function adjuntosDe(Email $correo): array
         ->sort()
         ->values()
         ->all();
-}
-
-function servidorDeCorreoCaido(): void
-{
-    Mail::extend('caido', fn () => new class extends AbstractTransport
-    {
-        protected function doSend(SentMessage $message): void
-        {
-            throw new TransportException('El servidor SMTP no responde.');
-        }
-
-        public function __toString(): string
-        {
-            return 'caido://';
-        }
-    });
-    config(['mail.mailers.caido' => ['transport' => 'caido'], 'mail.default' => 'caido']);
 }
 
 it('emails each ticket with its QR and PDF once the order is paid, keeping the acknowledgement', function () {

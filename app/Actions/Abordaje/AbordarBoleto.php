@@ -2,6 +2,7 @@
 
 namespace App\Actions\Abordaje;
 
+use App\Actions\Seguridad\DetectorAnomalias;
 use App\Models\BitacoraAuditoria;
 use App\Models\Boleto;
 use App\Models\RegistroAbordaje;
@@ -82,6 +83,10 @@ class AbordarBoleto
 
         if ($validacion->wasRecentlyCreated) {
             BitacoraAuditoria::registrar('Validar', $validacion, valoresNuevos: $validacion->toArray());
+
+            if ($validacion->resultado === 'Rechazado') {
+                app(DetectorAnomalias::class)->abordajeRechazado($validacion);
+            }
         }
 
         return $validacion;

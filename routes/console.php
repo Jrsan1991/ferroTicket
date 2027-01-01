@@ -12,3 +12,7 @@ Artisan::command('inspire', function () {
 Schedule::command('reservas:liberar-vencidas')->everyMinute()->withoutOverlapping();
 Schedule::command('facturas:reintentar')->everyMinute()->withoutOverlapping();
 Schedule::command('avisos:reintentar')->everyMinute()->withoutOverlapping();
+// Los reportes programados que tocan y los que hay que reintentar (RF-08.3).
+Schedule::command('reportes:enviar')->everyMinute()->withoutOverlapping();
+// La cadena de la bitácora se revisa cada noche: si está rota, abre una alerta crítica.
+Schedule::command('auditoria:verificar')->dailyAt('02:00')->timezone(config('ferrocarril.zona_horaria'));

@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { Head, router, usePage } from '@inertiajs/vue3';
-import { Download } from '@lucide/vue';
+import { Head, Link, router, usePage } from '@inertiajs/vue3';
+import { CalendarClock, Download } from '@lucide/vue';
 import { computed, reactive, ref, watch } from 'vue';
 import Heading from '@/components/Heading.vue';
 import InputError from '@/components/InputError.vue';
@@ -25,6 +25,7 @@ import {
 import { Spinner } from '@/components/ui/spinner';
 import { formatearMoneda } from '@/lib/vigencia';
 import { exportar, index as reportes } from '@/routes/reportes';
+import { index as programados } from '@/routes/reportes/programados';
 
 type Cifras = {
     ordenes: number;
@@ -276,10 +277,20 @@ const corte = computed(() =>
     <div class="flex h-full flex-1 flex-col gap-6 rounded-xl p-4 md:p-6">
         <Head title="Reportes" />
 
-        <Heading
-            title="Reportes"
-            description="Ventas, ingresos, ocupación por ruta y procedencia de los visitantes."
-        />
+        <div
+            class="flex flex-col justify-between gap-3 sm:flex-row sm:items-start"
+        >
+            <Heading
+                title="Reportes"
+                description="Ventas, ingresos, ocupación por ruta y procedencia de los visitantes."
+            />
+            <Button v-if="puedeExportar" variant="outline" size="sm" as-child>
+                <Link :href="programados()" data-test="envios-programados">
+                    <CalendarClock class="size-4" />
+                    Envíos programados
+                </Link>
+            </Button>
+        </div>
 
         <form
             class="grid gap-3 sm:grid-cols-3 lg:grid-cols-4"

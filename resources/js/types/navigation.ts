@@ -11,4 +11,6 @@ export type NavItem = {
     href: NonNullable<InertiaLinkProps['href']>;
     icon?: LucideIcon;
     isActive?: boolean;
+    /** Cuántas cosas pendientes hay; con cero o sin él no se muestra. */
+    badge?: number;
 };

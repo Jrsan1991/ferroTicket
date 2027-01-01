@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\AlertaSeguridad;
 use App\Models\AtractivoTuristico;
 use App\Models\Boleto;
 use App\Models\IncidenciaOperativa;
@@ -27,6 +28,9 @@ function peticionQueExige(string $permiso): array
         'usuarios.eliminar' => ['deleteJson', route('usuarios.destroy', Usuario::factory()->create())],
         'roles.ver' => ['getJson', route('roles.index')],
         'bitacora.ver' => ['getJson', route('bitacora.index')],
+        'bitacora.exportar' => ['getJson', route('bitacora.informe', 'csv')],
+        'alertas.ver' => ['getJson', route('alertas.index')],
+        'alertas.gestionar' => ['patchJson', route('alertas.update', AlertaSeguridad::factory()->create())],
         'rutas.crear' => ['postJson', route('rutas.store')],
         'rutas.editar' => ['patchJson', route('rutas.update', RutaFerroviaria::factory()->create())],
         'rutas.eliminar' => ['deleteJson', route('rutas.destroy', RutaFerroviaria::factory()->create())],
@@ -67,7 +71,7 @@ function peticionQueExige(string $permiso): array
     };
 }
 
-// Matriz esperada de los nueve perfiles: lo que no figura aquí debe responder 403.
+// Matriz esperada de los diez perfiles: lo que no figura aquí debe responder 403.
 test('each role can do exactly what the permission matrix grants', function (string $nombre, array $concedidos) {
     $this->seed(RolSeeder::class);
     $usuario = Usuario::factory()->for(Rol::where('nombre', $nombre)->sole(), 'rol')->create();
@@ -117,4 +121,5 @@ test('each role can do exactly what the permission matrix grants', function (str
         'reportes.ver', 'reportes.exportar',
     ]],
     'Agencia' => ['Agencia', ['reservas.grupales']],
+    'Auditor' => ['Auditor', ['bitacora.ver', 'bitacora.exportar', 'alertas.ver', 'alertas.gestionar']],
 ]);

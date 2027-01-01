@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Actions\Auditoria\RegistrarAcceso;
 use Carbon\CarbonInterface;
 use Database\Factories\IntentoAccesoFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -125,7 +126,7 @@ class IntentoAcceso extends Model
         ?string $motivo,
         ?CarbonInterface $bloqueadoHasta = null,
     ): void {
-        static::create([
+        $intento = static::create([
             'id_usuario' => $usuario?->id_usuario,
             'email' => Str::limit(Str::lower($email), 255, ''),
             'direccion_ip' => $request->ip(),
@@ -134,6 +135,8 @@ class IntentoAcceso extends Model
             'motivo' => $motivo,
             'bloqueado_hasta' => $bloqueadoHasta,
         ]);
+
+        app(RegistrarAcceso::class)($intento);
     }
 
     /**

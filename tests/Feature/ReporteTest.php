@@ -8,7 +8,6 @@ use App\Models\Reembolso;
 use App\Models\Rol;
 use App\Models\Tarifa;
 use App\Models\Usuario;
-use App\Models\Viaje;
 use Carbon\CarbonImmutable;
 use Database\Factories\PasajeroFactory;
 use Database\Seeders\RolSeeder;
@@ -25,23 +24,6 @@ beforeEach(function () {
         'hasta' => now(config('ferrocarril.zona_horaria'))->addDays(10)->toDateString(),
     ];
 });
-
-/**
- * Venta de taquilla por el mismo camino que usa el cajero.
- *
- * @param  array<int, array<string, mixed>>  $pasajeros
- */
-function venderPasajeros(Viaje $viaje, array $pasajeros): void
-{
-    $cajero = Usuario::factory()->conPermisos(['ventas.registrar'])->create();
-
-    test()->actingAs($cajero)->postJson(route('ventas.store'), [
-        'id_viaje' => $viaje->id_viaje,
-        'pasajeros' => $pasajeros,
-        'metodo_pago' => 'Efectivo',
-        'caja' => 'Caja 1',
-    ])->assertCreated();
-}
 
 /**
  * @param  array<string, mixed>  $filtros

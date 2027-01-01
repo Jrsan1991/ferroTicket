@@ -3,6 +3,7 @@
 namespace App\Actions\Abordaje;
 
 use App\Actions\Boletos\FirmaBoleto;
+use App\Actions\Seguridad\DetectorAnomalias;
 use App\Models\Boleto;
 use App\Models\RegistroAbordaje;
 use App\Models\Usuario;
@@ -19,7 +20,7 @@ use Illuminate\Support\Facades\Log;
  */
 class SincronizarAbordajes
 {
-    public function __construct(protected AbordarBoleto $abordar) {}
+    public function __construct(protected AbordarBoleto $abordar, protected DetectorAnomalias $detector) {}
 
     /**
      * @param  array<int, array{id_local: string, lectura: string, estacion: string, momento: string, id_viaje?: int|string|null}>  $lecturas
@@ -62,6 +63,7 @@ class SincronizarAbordajes
                 'id_usuario' => $validador->id_usuario,
                 'id_dispositivo' => $idDispositivo,
             ]);
+            $this->detector->qrFraudulento($validador->id_usuario, $idDispositivo);
 
             return $respuesta('rechazado', 'El código no corresponde a ningún boleto auténtico.', null);
         }

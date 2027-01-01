@@ -2,13 +2,19 @@
 
 use App\Actions\Pagos\PasarelaSimulada;
 use App\Models\Reserva;
+use App\Models\Rol;
 use App\Models\Tarifa;
 use App\Models\TransaccionPago;
+use App\Models\Usuario;
 use App\Models\Viaje;
 use Database\Factories\PasajeroFactory;
+use Database\Seeders\RolSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Testing\TestResponse;
+use Symfony\Component\Mailer\Exception\TransportException;
 use Symfony\Component\Mailer\SentMessage;
+use Symfony\Component\Mailer\Transport\AbstractTransport;
 use Symfony\Component\Mime\Email;
 use Tests\TestCase;
 
@@ -149,6 +155,62 @@ function avisarPago(TransaccionPago $transaccion, string $estado): TestResponse
     ['cuerpo' => $cuerpo, 'cabeceras' => $cabeceras] = app(PasarelaSimulada::class)->firmar($transaccion, $estado);
 
     return entregarAviso($cuerpo, $cabeceras);
+}
+
+/**
+ * Venta de taquilla por el mismo camino que usa el cajero.
+ *
+ * @param  array<int, array<string, mixed>>  $pasajeros
+ */
+function venderPasajeros(Viaje $viaje, array $pasajeros): void
+{
+    $cajero = Usuario::factory()->conPermisos(['ventas.registrar'])->create();
+
+    test()->actingAs($cajero)->postJson(route('ventas.store'), [
+        'id_viaje' => $viaje->id_viaje,
+        'pasajeros' => $pasajeros,
+        'metodo_pago' => 'Efectivo',
+        'caja' => 'Caja 1',
+    ])->assertCreated();
+}
+
+/**
+ * Un usuario con uno de los roles del sistema, tal como los define el sembrador.
+ */
+function usuarioConRol(string $rol): Usuario
+{
+    test()->seed(RolSeeder::class);
+
+    return Usuario::factory()->for(Rol::where('nombre', $rol)->sole(), 'rol')->create();
+}
+
+/**
+ * Así quedan las cadenas dentro de un PDF del sistema: en Windows-1252 y con los paréntesis
+ * escapados.
+ */
+function textoPdf(string $valor): string
+{
+    return strtr(mb_convert_encoding($valor, 'Windows-1252', 'UTF-8'), ['(' => '\\(', ')' => '\\)']);
+}
+
+/**
+ * Deja el correo saliendo por un servidor que rechaza todo.
+ */
+function servidorDeCorreoCaido(): void
+{
+    Mail::extend('caido', fn () => new class extends AbstractTransport
+    {
+        protected function doSend(SentMessage $message): void
+        {
+            throw new TransportException('El servidor SMTP no responde.');
+        }
+
+        public function __toString(): string
+        {
+            return 'caido://';
+        }
+    });
+    config(['mail.mailers.caido' => ['transport' => 'caido'], 'mail.default' => 'caido']);
 }
 
 /**

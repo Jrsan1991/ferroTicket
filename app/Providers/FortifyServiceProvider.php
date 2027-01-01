@@ -5,11 +5,14 @@ namespace App\Providers;
 use App\Actions\Fortify\CreateNewUser;
 use App\Actions\Fortify\ResetUserPassword;
 use App\Http\Middleware\RequiereSegundoFactor;
+use App\Models\BitacoraAuditoria;
 use App\Models\IntentoAcceso;
 use App\Models\Usuario;
 use Carbon\CarbonInterface;
 use Illuminate\Auth\Events\Login;
+use Illuminate\Auth\Events\Logout;
 use Illuminate\Auth\Events\PasswordReset;
+use Illuminate\Auth\Events\Registered;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -50,6 +53,7 @@ class FortifyServiceProvider extends ServiceProvider
         // El bloqueo va primero: debe poder rechazar un código antes de que se dé por verificado.
         $this->configureLockout();
         $this->configureSecondFactor();
+        $this->configureAudit();
         $this->configureViews();
         $this->configureRateLimiting();
     }
@@ -184,6 +188,25 @@ class FortifyServiceProvider extends ServiceProvider
             if (! $usuario->requiereSegundoFactor() || session(RequiereSegundoFactor::CLAVE_SESION) === $usuario->id_usuario) {
                 IntentoAcceso::registrarExito($usuario, request());
             }
+        });
+    }
+
+    /**
+     * Las salidas y las altas van a la bitácora; las entradas, con cada intento de acceso.
+     */
+    private function configureAudit(): void
+    {
+        Event::listen(function (Logout $event): void {
+            if ($event->user !== null) {
+                BitacoraAuditoria::registrarEvento('Cierre de sesión', 'Sesion', [], idUsuario: (int) $event->user->getAuthIdentifier());
+            }
+        });
+
+        Event::listen(function (Registered $event): void {
+            /** @var Usuario $usuario */
+            $usuario = $event->user;
+
+            BitacoraAuditoria::registrarEvento('Registro de cuenta', 'Usuario', [], $usuario->id_usuario, $usuario->id_usuario);
         });
     }
 

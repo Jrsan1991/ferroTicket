@@ -18,7 +18,8 @@ class RolFactory extends Factory
     public function definition(): array
     {
         return [
-            'nombre' => fake()->unique()->jobTitle(),
+            // Con prefijo: un cargo inventado como "Auditor" chocaría con un rol del sistema.
+            'nombre' => 'Perfil '.fake()->unique()->jobTitle(),
             'tipo_rol' => 'Turista',
             'descripcion' => fake()->sentence(),
             'permisos' => [],

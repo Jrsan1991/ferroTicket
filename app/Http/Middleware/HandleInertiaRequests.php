@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\AlertaSeguridad;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
 
@@ -42,6 +43,10 @@ class HandleInertiaRequests extends Middleware
                 'user' => $request->user()?->loadMissing('rol'),
             ],
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
+            // El contador del menú para quien atiende alertas.
+            'alertasNuevas' => fn (): ?int => $request->user()?->tienePermiso('alertas.ver')
+                ? AlertaSeguridad::where('estado', AlertaSeguridad::NUEVA)->count()
+                : null,
             'privacidad' => fn (): array => [
                 'version' => config('lopdp.version'),
                 'consentimientoPendiente' => $request->user() !== null && ! $request->user()->haAceptadoPolitica(),

@@ -12,7 +12,7 @@ test('rol seeder creates the base roles', function () {
     $this->seed(RolSeeder::class);
 
     expect(Rol::pluck('nombre')->all())->toEqualCanonicalizing([
-        'Turista', 'Administrador', 'Operador', 'Seguridad', 'Boleteria', 'Control', 'Gestor', 'Financiero', 'Agencia',
+        'Turista', 'Administrador', 'Operador', 'Seguridad', 'Boleteria', 'Control', 'Gestor', 'Financiero', 'Agencia', 'Auditor',
     ])->and(Permiso::pluck('clave')->all())->toEqualCanonicalizing(Rol::PERMISOS_DISPONIBLES);
 });
 
@@ -51,6 +51,6 @@ test('rol seeder can run more than once without duplicating roles', function () 
     $this->seed(RolSeeder::class);
     $this->seed(RolSeeder::class);
 
-    expect(Rol::count())->toBe(9)
+    expect(Rol::count())->toBe(10)
         ->and(Permiso::count())->toBe(count(Rol::PERMISOS_DISPONIBLES));
 });

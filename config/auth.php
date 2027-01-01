@@ -128,7 +128,7 @@ return [
 
     'mfa' => [
         'activo' => env('MFA_ACTIVO', true),
-        'tipos_rol' => ['Administrador', 'Seguridad'],
+        'tipos_rol' => ['Administrador', 'Seguridad', 'Auditor'],
         'expira_minutos' => 10,
         'reenvio_segundos' => 60,
     ],
